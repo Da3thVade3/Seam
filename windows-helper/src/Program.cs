@@ -581,6 +581,18 @@ namespace MacShare
                     case "frontActivity": // ReZume: the window in front, its address or document (Activity.cs)
                         Async(c, delegate (Dictionary<string, object> r) { Activity.Front(r); });
                         return;
+                    case "topWindowOnRect": // Auto-adaptive quality: topmost visible app on the streamed monitor
+                        {
+                            int rx = (int)Json.Num(c, "x", 0), ry = (int)Json.Num(c, "y", 0);
+                            int rw = (int)Json.Num(c, "w", 0), rh = (int)Json.Num(c, "h", 0);
+                            Async(c, delegate (Dictionary<string, object> r)
+                            {
+                                Dictionary<string, object> top = AppWindows.TopOnRect(rx, ry, rw, rh);
+                                r["proc"] = top["proc"];
+                                r["title"] = top["title"];
+                            });
+                        }
+                        return;
                     case "pasteFiles": // files received for a paste into an app: onto the clipboard, then Ctrl+V there
                         List<string> pastePaths = Strings(c, "paths");
                         long pasteWin = (long)Json.Num(c, "hwnd", 0);

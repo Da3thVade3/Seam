@@ -225,6 +225,7 @@ function normalize(s) {
       mbps: [10, 20, 30, 50, 80].includes(pcs.mbps) ? pcs.mbps : 30, // same presets as the Mac
       maxHeight: [0, 1080, 1440, 2160, 'extend'].includes(pcs.maxHeight) ? pcs.maxHeight : 1080, // 0 = full pixels; 'extend' follows Size
       fps: [0, 30, 60].includes(pcs.fps) ? pcs.fps : 0, // frame rate cap (0 = the display's refresh rate)
+      adaptive: bool(pcs.adaptive, true), // Per-screen auto-adaptive quality (Media vs Drawing/S-Pen vs Balanced)
       extendSize: extendSizeOf(pcs.extendSize), // the virtual monitor
       sound: bool(pcs.sound, false), // the screen's sound in the same session
       input: bool(pcs.input, true), // the Mac's mouse and keyboard drive this PC

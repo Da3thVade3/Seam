@@ -123,10 +123,11 @@ async function start(m) {
     if (!alive(me)) return stream.getTracks().forEach((t) => t.stop());
     me.stream = stream;
     const track = stream.getVideoTracks()[0];
+    me.track = track;
     track.contentHint = 'motion';
     track.onended = () => alive(me) && report(me, 'ended', 'The captured ' + (m.offer.kind === 'window' ? 'window' : 'monitor') + ' went away');
     const pc = (me.pc = new RTCPeerConnection(m.ice || { iceServers: [] }));
-    const tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
+    const tr = (me.tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] }));
     const audio = stream.getAudioTracks()[0];
     if (audio) pc.addTransceiver(audio, { direction: 'sendonly', streams: [stream] });
     // H.265 when both have it (shared/screencodec.js), then H.264 High, Main, Baseline: better quality per
@@ -278,9 +279,31 @@ function stop(session) {
   else if (me.generated) me.generated.stop();
 }
 
+async function onAdapt(m) {
+  const me = sessions.get(m.session);
+  if (!me || !me.tr || !me.tr.sender || !me.track) return;
+  try {
+    if (m.contentHint === 'detail' || m.contentHint === 'motion') me.track.contentHint = m.contentHint;
+    const p = me.tr.sender.getParameters();
+    if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    if (Number.isFinite(m.mbps) && m.mbps > 0) {
+      me.mbps = m.mbps;
+      p.encodings[0].maxBitrate = Math.round(m.mbps * 1e6);
+    }
+    if (Number.isFinite(m.fps) && m.fps > 0) p.encodings[0].maxFramerate = m.fps;
+    if (m.preference === 'maintain-resolution' || m.preference === 'maintain-framerate' || m.preference === 'balanced') {
+      p.degradationPreference = m.preference;
+    }
+    await me.tr.sender.setParameters(p);
+  } catch (e) {
+    api.log('adaptive quality update skipped: ' + e.message);
+  }
+}
+
 api.on((m) => {
   switch (m.t) {
     case 'start': start(m); break;
+    case 'adapt': onAdapt(m); break;
     case 'stop': stop(m.session); break;
     case T.RTC2_ANSWER: onAnswer(m); break;
     case T.RTC2_ICE: onIce(m); break;

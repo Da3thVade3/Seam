@@ -210,17 +210,35 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
                         ) { Text(tr("Displays & desktops"), color = Color.White) }
                     }
                     TextButton(onClick = { keyboard = !keyboard; s.keyboard(keyboard); bar = true }) { Text(if (keyboard) tr("Hide keyboard") else tr("Keyboard"), color = Color.White) }
+                    val padMode = core.store.flag("screen.touchpad", true)
+                    TextButton(onClick = { s.setOpt("screen.touchpad", !padMode); bar = true }) {
+                        Text(if (padMode) tr("Touchpad") else tr("Direct"), color = Color.White)
+                    }
+                    val penLock = core.store.flag("screen.penLock", false)
+                    if (penLock) FilledTonalButton(onClick = { s.setOpt("screen.penLock", false); bar = true }) { Text(tr("Pen only")) }
+                    else TextButton(onClick = { s.setOpt("screen.penLock", true); bar = true }) { Text(tr("Pen only"), color = Color.White) }
                     TextButton(onClick = { rail.screenshot(); bar = true }) { Text(tr("Screenshot"), color = Color.White) }
                     TextButton(onClick = { rail.toggleAuto(); autoRotate = rail.autoOn; bar = true }) {
                         Text(if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), color = Color.White)
                     }
                     TextButton(onClick = { s.end(); close() }) { Text(tr("Close"), color = Color.White) }
                 }
-                if (s.viewing && s.videoPlaying && s.sharing) s.doctorSummary?.let {
-                    Text(it, color = Color(0xFFB9BDC6), fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 4.dp, start = 8.dp, end = 8.dp)
-                            .clip(RoundedCornerShape(6.dp)).background(Color(0xE6202124))
-                            .padding(horizontal = 8.dp, vertical = 4.dp))
+                if (s.viewing && s.videoPlaying && s.sharing) {
+                    val adaptive = if (s.adaptiveMode.isNotEmpty()) {
+                        val prefix = when (s.adaptiveMode) {
+                            "drawing" -> tr("Drawing")
+                            "media" -> tr("Media")
+                            else -> tr("Balanced")
+                        }
+                        if (s.adaptiveLabel.isNotEmpty()) "$prefix · ${s.adaptiveLabel}" else prefix
+                    } else null
+                    val summary = listOfNotNull(adaptive, s.doctorSummary).joinToString("  |  ")
+                    if (summary.isNotEmpty()) {
+                        Text(summary, color = Color(0xFFB9BDC6), fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 4.dp, start = 8.dp, end = 8.dp)
+                                .clip(RoundedCornerShape(6.dp)).background(Color(0xE6202124))
+                                .padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
                 }
 
                 if (!sheetReady && s.remote && s.displays.size > 1) {

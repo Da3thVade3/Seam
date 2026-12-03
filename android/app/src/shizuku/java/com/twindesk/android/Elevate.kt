@@ -19,8 +19,8 @@ object Elevate {
     const val SHIZUKU = "moe.shizuku.privileged.api"
     private const val ASK = 0x7464
 
-    // What the row shows: not installed, installed but not running, running (allowed or not), done.
-    enum class State { Missing, Stopped, Ask, Ready }
+    // What the row shows: not installed, installed but not running, running (allowed or not), done, or Magisk root (su).
+    enum class State { Missing, Stopped, Ask, Ready, RootReady }
 
     @Volatile var last = "" // the outcome of the last Grant, for the row
         private set
@@ -29,11 +29,18 @@ object Elevate {
 
     fun installed(ctx: Context) = runCatching { ctx.packageManager.getPackageInfo(SHIZUKU, 0); true }.getOrDefault(false)
 
+    private val rootAvailable by lazy {
+        listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su", "/data/adb/magisk/magisk")
+            .any { java.io.File(it).exists() }
+    }
+
     fun state(ctx: Context): State = when {
+        installed(ctx) && runCatching { Shizuku.pingBinder() }.getOrDefault(false) ->
+            if (runCatching { Shizuku.isPreV11() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED }.getOrDefault(true)) State.Ask
+            else State.Ready
+        rootAvailable -> State.RootReady
         !installed(ctx) -> State.Missing
-        !runCatching { Shizuku.pingBinder() }.getOrDefault(false) -> State.Stopped
-        runCatching { Shizuku.isPreV11() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED }.getOrDefault(true) -> State.Ask
-        else -> State.Ready
+        else -> State.Stopped
     }
 
     // The same as the computer's setup, for this app (minus what only a computer needs).
@@ -64,28 +71,37 @@ object Elevate {
                     override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
                         if (requestCode != ASK) return
                         Shizuku.removeRequestPermissionResultListener(this)
-                        if (grantResult == PackageManager.PERMISSION_GRANTED) run(ctx, core)
+                        if (grantResult == PackageManager.PERMISSION_GRANTED) run(ctx, core, viaRoot = false)
                         else { last = tr("Not allowed in Shizuku"); core.changed() }
                     }
                 }
                 Shizuku.addRequestPermissionResultListener(l)
                 runCatching { Shizuku.requestPermission(ASK) }.onFailure { Shizuku.removeRequestPermissionResultListener(l) }
             }
-            State.Ready -> run(ctx, core)
+            State.Ready -> run(ctx, core, viaRoot = false)
+            State.RootReady -> run(ctx, core, viaRoot = true)
         }
     }
 
-    private fun run(ctx: Context, core: Core) {
+    private fun run(ctx: Context, core: Core, viaRoot: Boolean) {
         if (busy) return
         busy = true
         core.changed()
         Thread {
-            val failed = commands(ctx.packageName).count { !exec(it) }
+            val failed = commands(ctx.packageName).count { !(if (viaRoot) execRoot(it) else exec(it)) }
             last = if (failed == 0) tr("Granted") else tr("Granted, except {count} this Android doesn’t have", "count" to failed)
             busy = false
             core.changed()
         }.apply { isDaemon = true }.start()
     }
+
+    private fun execRoot(cmd: String): Boolean = runCatching {
+        val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readText()
+        val code = p.waitFor()
+        if (code != 0 || out.contains("Exception") || out.contains("Unknown")) Log.i("TwinDesk", "elevate(su): $cmd → $code ${out.take(160)}")
+        code == 0 && !out.contains("Exception")
+    }.onFailure { Log.w("TwinDesk", "elevate(su): ${it.message}") }.getOrDefault(false)
 
     // One command as Shizuku's user (shell, or root). Shizuku 13 keeps newProcess private for
     // its own reasons (it prefers a bound service for long work); one short command each is what

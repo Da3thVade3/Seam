@@ -52,6 +52,8 @@
   let tapClick = true; // a quick tap left-clicks (opts.tap)
   let penOn = true; // a stylus is a pen (opts.pen); off: a mouse
   let penFast = false; // Fast writing (opts.penFast): a stroke's samples in one in.mm (pts); off: each its own, paced
+  let penLock = false; // Pen-only palm lock (opts.penLock): ignores all finger touches while writing/studying
+  let penBarrel = 'eraser'; // S-Pen side button action (opts.penBarrel): 'eraser' | 'barrel'
   let realTouch = false; // the computer injects real touch (screen.state touch): Direct sends in.tc
   let zoom = 1, panX = 0, panY = 0;
   let viewGestures = false; // A host advertises per-stream detail sizes to enable local pinch/pan.
@@ -387,6 +389,9 @@
         if (msg.pen === false && penOn) penLeave(); // switched off while it is near
         penOn = msg.pen !== false;
         penFast = msg.penFast === true;
+        penLock = msg.penLock === true;
+        if (penLock) cancelFinger();
+        penBarrel = msg.penBarrel === 'barrel' ? 'barrel' : 'eraser';
         penPace.flush();
         ink.set(msg.ink !== false);
         document.body.classList.toggle('pad', touchMode === 'pad');
@@ -550,6 +555,7 @@
 
   function fingerDown(e) {
     cancelDetail();
+    if (penLock) return; // Pen-only palm lock: ignore all finger touches while writing/studying
     if (penNear || performance.now() - Math.max(penAway, penAt) < PALM_MS) return; // the hand holding the pen
     if (real()) return tcDown(e);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -744,15 +750,24 @@
     return [Math.round(e.tiltX || 0), Math.round(e.tiltY || 0)];
   }
   function penState(e) {
-    const c = (e.buttons & 33) !== 0; // the tip (1) or the eraser (32)
+    // On Samsung S-Pen (Android Chromium WebView), pressing the side button while hovering sets
+    // buttons bit 32 (eraser) or bit 2 (barrel) with pressure 0. Require either tip contact (bit 1)
+    // or non-zero pressure with bit 32 so hovering with the side button held never triggers contact.
+    const tipDown = (e.buttons & 1) !== 0;
+    const rawEraser = (e.buttons & 32) !== 0 || e.button === 5;
+    const rawBarrel = (e.buttons & 2) !== 0;
+    const c = tipDown || (rawEraser && (e.pressure || 0) > 0);
     let p = c ? Math.min(1, Math.max(0, e.pressure || 0)) : 0;
     if (c && p === 0) p = strokeP || 0.2; // a first sample without pressure
     strokeP = c ? p : 0;
     const [tx, ty] = penTilt(e);
+    const sideBtn = rawBarrel || (rawEraser && !tipDown && !c);
+    const er = penBarrel === 'eraser' ? (rawEraser || (rawBarrel && c)) : (rawEraser && c);
+    const bar = penBarrel === 'barrel' ? (rawBarrel || rawEraser) : sideBtn;
     return {
       p: Math.round(p * 10000) / 10000,
       tx, ty, tw: Math.round(e.twist || 0) % 360,
-      c, er: (e.buttons & 32) !== 0 || e.button === 5, bar: (e.buttons & 2) !== 0,
+      c, er, bar,
     };
   }
   // Scribble: cancelled touch moves keep Safari from taking the Pencil's strokes for handwriting.

@@ -59,6 +59,7 @@ UI.tab({
       { value: 60, label: t('60 fps') },
       { value: 30, label: t('30 fps, lighter') },
     ], (v) => set({ fps: Number(v) }));
+    const adaptive = UI.switch((v) => set({ adaptive: v }), { label: t('Auto-adaptive quality') });
     const codecRow = UI.codecRow((v) => set({ codec: v })); // Encoder (shared/screencodec.js)
     const captureRow = UI.captureRow((v) => set({ capture: v })); // Capture (native-screen.js)
     const sound = UI.switch((v) => set({ sound: v }), { label: t('Include sound') });
@@ -69,7 +70,7 @@ UI.tab({
 
     const monitorRow = UI.row(t('Display'), '', [monitor], { literal: true });
     const extendRow = UI.row(t('Size'), t('Desktop pixels on the extra screen.'), [extendSize]);
-    const details = UI.details(['Status', 'Display', 'Picture', 'Speed', 'Round trip', 'Codec', 'Encoder', 'Frames dropped']);
+    const details = UI.details(['Status', 'Display', 'Adaptive', 'Picture', 'Speed', 'Round trip', 'Codec', 'Encoder', 'Frames dropped']);
 
     const installBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
     const removeBtn = UI.button(t('Remove'), () => api.removeVdd(), 'small');
@@ -85,7 +86,7 @@ UI.tab({
       missing,
       UI.groupedSections([
         { id: 'screens', title: t('Screens'), cards: [UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow, scaleNote])] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow, captureRow], { cls: 'keep-on' })] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), UI.row(t('Auto-adaptive quality'), t('Boosts sharpness for video apps and prioritizes low-latency frame rate for drawing & S-Pen.'), [adaptive]), paceRow, codecRow, captureRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
         // The display driver last: installed once, rarely touched.
@@ -112,6 +113,7 @@ UI.tab({
       streamSize.set(p.maxHeight);
       quality.set(p.mbps);
       frameRate.set(p.fps || 0);
+      adaptive.set(p.adaptive !== false);
       paceRow.render(s);
       codecRow.render(p.codec);
       captureRow.render(p.capture);
@@ -127,6 +129,7 @@ UI.tab({
         Status: (!on ? t('Off') : p.busy ? t('Starting the extra screen…') : p.status === 'live' ? t('On {device}', { device: who })
           : !connected ? t('Waiting for {device}', { device: who }) : !p.mac.accept ? t('Ready, starts when {device} opens it', { device: who }) : t('Connecting…')) + (p.error ? ': ' + t(p.error) : ''),
         Display: !on ? '' : p.mode === 'extend' ? t('TwinDesk virtual display, {width} × {height}', { width: p.extendPx[0], height: p.extendPx[1] }) : mon ? UI.monitorLabel(mon.label) : '',
+        Adaptive: !on || p.adaptive === false || !p.adaptiveState ? '' : `${p.adaptiveState.mode} (${p.adaptiveState.label})`,
         Picture: st ? `${st.width} × ${st.height}, ${st.fps} fps` : '',
         Speed: st ? (st.targetMbps ? t('{mbps} Mbps sent, network allows {targetMbps}', { mbps: st.mbps, targetMbps: st.targetMbps }) : t('{mbps} Mbps sent', { mbps: st.mbps })) : '',
         'Round trip': st && st.rttMs != null ? st.rttMs + ' ms' : '',

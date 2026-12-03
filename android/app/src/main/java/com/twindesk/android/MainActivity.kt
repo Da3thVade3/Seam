@@ -1268,8 +1268,22 @@ private fun ScreenPage(core: Core, v: Int) {
     }
     MacCard(tr("Stylus")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Pen"), tr("Use the stylus as a drawing tablet on {name}, with pressure, tilt, eraser and side button. Touch is ignored while the pen is near. When off, the stylus acts as a mouse.", "name" to name), core.store.flag("screen.pen", true), first = true) { s.setOpt("screen.pen", it) }
-        SwitchRow(tr("Fast writing"), tr("Lines reach {name} a little sooner but can lose points along the way. Leave off for smooth drawing and handwriting.", "name" to name), core.store.flag("screen.penFast", false), enabled = core.store.flag("screen.pen", true)) { s.setOpt("screen.penFast", it) }
+        val penEnabled = core.store.flag("screen.pen", true)
+        SwitchRow(tr("Pen"), tr("Use the stylus as a drawing tablet on {name}, with pressure, tilt, eraser and side button. Touch is ignored while the pen is near. When off, the stylus acts as a mouse.", "name" to name), penEnabled, first = true) { s.setOpt("screen.pen", it) }
+        SwitchRow(tr("Pen-only palm lock"), tr("Ignore all finger touches while viewing so resting your hand on the tablet never scrolls or taps."), core.store.flag("screen.penLock", false), enabled = penEnabled) { s.setOpt("screen.penLock", it) }
+        SwitchRow(tr("Local ink preview"), tr("Draw a zero-latency stroke immediately under your S-Pen until the streamed frame catches up."), core.store.flag("screen.ink", true), enabled = penEnabled) { s.setOpt("screen.ink", it) }
+        SwitchRow(tr("Fast writing"), tr("Lines reach {name} a little sooner but can lose points along the way. Leave off for smooth drawing and handwriting.", "name" to name), core.store.flag("screen.penFast", false), enabled = penEnabled) { s.setOpt("screen.penFast", it) }
+        if (penEnabled) {
+            val barrel = core.store.prefsString("screen.penBarrel", "eraser")
+            MacRow(tr("S-Pen side button"), tr("Choose whether holding the side button while touching acts as an Eraser or Barrel / Right-click.")) {
+                SingleChoiceSegmentedButtonRow {
+                    val choices = listOf("eraser" to tr("Eraser"), "barrel" to tr("Barrel"))
+                    choices.forEachIndexed { i, (key, label) ->
+                        SegmentedButton(selected = barrel == key, onClick = { s.setPref("screen.penBarrel", key) }, shape = SegmentedButtonDefaults.itemShape(i, choices.size)) { Text(label, maxLines = 1) }
+                    }
+                }
+            }
+        }
     }
     MacCard(tr("Playback")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
@@ -2063,7 +2077,8 @@ private fun GeneralPage(core: Core, v: Int) {
                 when {
                     Elevate.last.isNotEmpty() -> Elevate.last
                     core.adb.canEnable -> tr("Already granted")
-                    el == Elevate.State.Missing -> tr("Grant what the computer would, on this phone, with Shizuku (free and open source)")
+                    el == Elevate.State.RootReady -> tr("Grants what the computer would, directly via Magisk root (su) — no Shizuku or PC needed")
+                    el == Elevate.State.Missing -> tr("Grant what the computer would, on this phone, with Shizuku (free and open source) or Magisk root")
                     el == Elevate.State.Stopped -> tr("Start Shizuku in its app, then come back and Grant")
                     else -> tr("Grants what the computer would, through Shizuku")
                 },
@@ -2071,6 +2086,7 @@ private fun GeneralPage(core: Core, v: Int) {
                 @Suppress("UNUSED_EXPRESSION") v
                 when {
                     core.adb.canEnable && Elevate.last.isEmpty() -> Pill(tr("Allowed"), "good")
+                    el == Elevate.State.RootReady -> Primary(if (Elevate.busy) tr("Granting…") else tr("Grant (Root)")) { Elevate.grant(ctx, core) }
                     el == Elevate.State.Missing -> Secondary(tr("Get Shizuku")) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))) } }
                     el == Elevate.State.Stopped -> Secondary(tr("Open Shizuku")) { ctx.packageManager.getLaunchIntentForPackage(Elevate.SHIZUKU)?.let { runCatching { ctx.startActivity(it) } } }
                     else -> Primary(if (Elevate.busy) tr("Granting…") else tr("Grant")) { Elevate.grant(ctx, core) }

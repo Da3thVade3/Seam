@@ -207,6 +207,9 @@ class Screen(core: Core) : Feature(core) {
     val spaces get() = state?.optBoolean("spaces") == true
     // The real display being mirrored, empty while extending or when the computer didn't say.
     val displayId get() = state?.optString("displayId").orEmpty()
+    // Per-screen auto-adaptive quality reported by Windows (mode: drawing/media/balanced, label: app name).
+    val adaptiveMode get() = state?.optJSONObject("adaptive")?.optString("mode").orEmpty()
+    val adaptiveLabel get() = state?.optJSONObject("adaptive")?.optString("label").orEmpty()
     // Mac desktop catalog (screen.state desktops). Null on older computers, Windows, and Linux.
     val desktopCatalog: DesktopSelect.Catalog? get() = readCatalog(state)
     val pendingDisplayId: String get() = pending?.displayId.orEmpty()
@@ -337,13 +340,22 @@ class Screen(core: Core) : Feature(core) {
     fun opts(): JSONObject = msg("opts", "sound" to core.store.flag("screen.sound", false), "pacing" to (core.store.flag("screen.smooth", false).let { if (it) "smooth" else "fast" }),
         "inputOn" to pointerInput(), "name" to (core.host?.name ?: "the computer"), "touch" to (if (core.store.flag("screen.touchpad", true)) "pad" else "direct"),
         "speed" to core.remote.speed.toDouble(), "tap" to core.remote.tapClick, "pen" to core.store.flag("screen.pen", true),
-        "penFast" to core.store.flag("screen.penFast", false))
+        "penFast" to core.store.flag("screen.penFast", false),
+        "penLock" to core.store.flag("screen.penLock", false),
+        "penBarrel" to core.store.prefsString("screen.penBarrel", "eraser"),
+        "ink" to core.store.flag("screen.ink", true))
 
     // The touchpad settings changed on the Remote page: an open viewer follows.
     fun repost() { host?.post(opts()) }
 
     fun setOpt(key: String, on: Boolean) {
         core.store.setFlag(key, on)
+        host?.post(opts())
+        core.changed()
+    }
+
+    fun setPref(key: String, value: String) {
+        core.store.setPrefsString(key, value)
         host?.post(opts())
         core.changed()
     }

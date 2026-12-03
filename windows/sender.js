@@ -110,6 +110,12 @@ class Sender extends EventEmitter {
     return session;
   }
 
+  // Live per-screen adaptive encoding update (bitrate, fps, degradationPreference, contentHint) without reconnecting.
+  adapt(session, profile) {
+    if (!this.live.has(session) || !profile) return;
+    this._toWin({ t: 'adapt', session, ...profile });
+  }
+
   // The network the session is on, for the picture to stay on (sender-renderer.js): our adapter there
   // {address, netmask}, or null (Bluetooth, or a peer reached through a router or VPN: any path).
   // Without it WebRTC takes whichever network answers first, and moved between two (a cable and a

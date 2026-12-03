@@ -435,6 +435,51 @@ namespace MacShare
             return new Point((int)Math.Round(r.left + x * (r.right - r.left - 1)), (int)Math.Round(r.top + y * (r.bottom - r.top - 1)));
         }
 
+        // Topmost visible real app window covering a shared monitor rect (physical px), for per-screen
+        // auto-adaptive stream quality (Media vs Drawing/S-Pen vs Balanced).
+        static readonly HashSet<string> AdaptiveIgnoreProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "explorer.exe", "shellexperiencehost.exe", "searchhost.exe",
+            "startmenuexperiencehost.exe", "textinputhost.exe", "lockapp.exe"
+        };
+
+        public static Dictionary<string, object> TopOnRect(int left, int top, int width, int height)
+        {
+            Dictionary<string, object> result = new Dictionary<string, object>();
+            result["proc"] = "";
+            result["title"] = "";
+            if (width <= 0 || height <= 0) return result;
+            int right = left + width, bottom = top + height;
+            long minArea = (long)((double)width * height * 0.08);
+            EnumWindows(delegate (IntPtr h, IntPtr lParam)
+            {
+                if (!IsWindowVisible(h) || IsIconic(h)) return true;
+                int cloaked = 0;
+                if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return true;
+                int ex = GetWindowLong(h, GWL_EXSTYLE);
+                if ((ex & WS_EX_TOOLWINDOW) != 0) return true;
+                string cls = Text(h, true);
+                if (SkipClass.Contains(cls) || MenuClass.Contains(cls)) return true;
+                string title = Text(h, false).Trim();
+                if (title.Length == 0 || string.Equals(title, "Program Manager", StringComparison.OrdinalIgnoreCase)) return true;
+                RECT r;
+                if (!Frame(h, out r)) return true;
+                int ix = Math.Max(0, Math.Min(r.right, right) - Math.Max(r.left, left));
+                int iy = Math.Max(0, Math.Min(r.bottom, bottom) - Math.Max(r.top, top));
+                if ((long)ix * iy < minArea) return true;
+                uint pid = 0;
+                GetWindowThreadProcessId(h, out pid);
+                string exe = "", aumid = "";
+                if (pid != 0) ProcessInfo(pid, out exe, out aumid);
+                string proc = string.IsNullOrEmpty(exe) ? "" : Path.GetFileName(exe);
+                if (AdaptiveIgnoreProcs.Contains(proc)) return true;
+                result["proc"] = proc;
+                result["title"] = title;
+                return false;
+            }, IntPtr.Zero);
+            return result;
+        }
+
         // ---- icons ----
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]

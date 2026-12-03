@@ -214,13 +214,13 @@ object Ico {
     val shield = lineIcon("shield", "M10 2.5l6 2.5v4.5c0 4-2.7 6.7-6 8-3.3-1.3-6-4-6-8V5z M7.5 10l2 2 3.5-3.5")
 }
 
-// A sidebar tile: the icon in white on its section's gradient (the Mac's `.tile`).
+// A sidebar / overview icon tile: harmonized Material 3 tonal accent instead of rainbow gradients.
 @Composable
-fun Tile(icon: ImageVector, colors: List<Color>, size: Int = 26) {
+fun Tile(icon: ImageVector, @Suppress("UNUSED_PARAMETER") colors: List<Color>, size: Int = 26) {
     Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.27f).dp)).background(Brush.verticalGradient(colors)),
+        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.34f).dp)).background(pal.accentSoft),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size((size * 0.66f).dp)) }
+    ) { Icon(icon, null, tint = pal.accent, modifier = Modifier.size((size * 0.62f).dp)) }
 }
 
 @Composable

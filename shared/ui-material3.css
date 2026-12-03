@@ -117,12 +117,30 @@
 }
 .m3 .phone-wall { border-radius: 10px; }
 
-/* Navigation Drawer pill items */
-.m3 #nav { display: flex; flex-direction: column; gap: 3px; }
+/* Navigation Drawer pill items & labeled section headers */
+.m3 #nav { display: flex; flex-direction: column; gap: 2px; }
 .m3 #nav li.sep {
-  height: 1px;
-  background: var(--m3-outline-variant);
-  margin: 10px 12px;
+  height: auto;
+  background: none;
+  margin: 14px 0 4px;
+  padding: 10px 14px 2px;
+  border-top: 1px solid var(--m3-outline-variant);
+}
+.m3 #nav li.nav-group-head {
+  height: auto !important;
+  background: none !important;
+  margin: 14px 0 4px !important;
+  padding: 0 14px !important;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0.85;
+}
+.m3 #nav li.sep.nav-group-head {
+  padding-top: 12px !important;
+  border-top: 1px solid var(--m3-outline-variant);
 }
 .m3 .nav-item {
   height: 40px;
@@ -149,13 +167,50 @@
 .m3 .nav-item.active .state.on::before {
   background: var(--good);
 }
+
+/* Unified Material 3 Accented Icons (replaces multi-color rainbow tiles everywhere) */
 .m3 .tile {
-  width: 26px;
-  height: 26px;
-  border-radius: 9px;
-  box-shadow: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: var(--m3-surface-high) !important;
+  box-shadow: none !important;
+  transition: background 0.16s ease;
 }
-.m3 .tile svg { width: 15px; height: 15px; }
+.m3 .tile svg {
+  width: 16px;
+  height: 16px;
+  stroke: var(--m3-on-primary-container) !important;
+}
+.m3 .nav-item:hover .tile {
+  background: var(--m3-primary-container) !important;
+}
+.m3 .nav-item.active .tile {
+  background: var(--accent) !important;
+}
+.m3 .nav-item.active .tile svg {
+  stroke: #ffffff !important;
+}
+.m3 .dv-tile-ico,
+.m3 .sf-tile,
+.m3 .fa-icon {
+  background: var(--m3-primary-container) !important;
+  color: var(--m3-on-primary-container) !important;
+  box-shadow: none !important;
+}
+.m3 .dv-tile-ico svg,
+.m3 .sf-tile svg,
+.m3 .fa-icon svg {
+  stroke: var(--m3-on-primary-container) !important;
+}
+.m3 .sf-tile svg, .m3 .sf-tile svg * {
+  fill: var(--m3-on-primary-container) !important;
+}
+.m3 .app-name .mesh-pill,
+.m3 .pill.beta {
+  background: var(--m3-primary-container) !important;
+  color: var(--m3-on-primary-container) !important;
+}
 
 /* ---------- Main Content Canvas ---------- */
 .m3 #content {

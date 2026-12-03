@@ -7,7 +7,7 @@
 'use strict';
 
 const THEMES = ['system', 'light', 'dark'];
-const STYLES = ['material3', 'glass', 'simple'];
+const STYLES = ['material3', 'simple'];
 // The swatches offered beside "System"; any #rrggbb is accepted.
 const ACCENTS = ['#0a84ff', '#5e5ce6', '#bf5af2', '#d6409f', '#ff375f', '#ff453a', '#ff7a59', '#ff9f0a', '#30d158', '#00c7be', '#32ade6', '#ac8e68', '#8e8e93'];
 const FALLBACK = '#0a84ff';

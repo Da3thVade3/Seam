@@ -13,8 +13,8 @@
 
   UI.look = (look) => {
     if (look && look.style) {
-      document.documentElement.classList.toggle('glass', look.style === 'glass');
-      document.documentElement.classList.toggle('m3', look.style === 'material3');
+      document.documentElement.classList.remove('glass');
+      document.documentElement.classList.toggle('m3', look.style !== 'simple');
     }
     const c = look && look.color;
     if (!c || c === applied) return;
@@ -22,15 +22,14 @@
     document.documentElement.style.setProperty('--accent', c);
   };
 
-  // Material 3 (the default), Glass, or Simple.
+  // Material 3 (the default) or Simple.
   UI.styleRow = (onChange) => {
     const seg = UI.segmented([
       { value: 'material3', label: t('look.material3') },
-      { value: 'glass', label: t('look.glass') },
       { value: 'simple', label: t('look.simple') },
     ], onChange);
-    const row = UI.row(t('Style'), t('Material 3: expressive tonal surfaces and pill controls. Glass: translucent frosted cards.'), [seg.el]);
-    row.render = (v) => seg.set(v === 'glass' || v === 'simple' ? v : 'material3');
+    const row = UI.row(t('Style'), t('Material 3: expressive tonal surfaces and pill controls. Simple: compact flat layout.'), [seg.el]);
+    row.render = (v) => seg.set(v === 'simple' ? 'simple' : 'material3');
     return row;
   };
 

@@ -25,7 +25,7 @@ const win = {}, doc = {};
 let focused = false;
 let hidden = false;
 const ctx = {
-  location: { search: '?look=glass' },
+  location: { search: '?look=material3' },
   URLSearchParams,
   addEventListener: (ev, fn) => { win[ev] = fn; },
   document: {
@@ -33,12 +33,12 @@ const ctx = {
     hasFocus: () => focused,
     getAnimations: () => all,
     addEventListener: (ev, fn) => { doc[ev] = fn; },
-    documentElement: { classList: { add: (c) => classes.add(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) } },
+    documentElement: { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) } },
   },
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'look-early.js'), 'utf8'), ctx);
 
-assert.ok(classes.has('glass'));
+assert.ok(classes.has('m3'));
 assert.ok(classes.has('still'), 'not in front yet: still');
 assert.strictEqual(breathe.playState, 'paused', 'an endless animation waits');
 assert.strictEqual(rise.playState, 'running', 'a one-time one plays on');

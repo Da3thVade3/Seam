@@ -5,10 +5,8 @@
 'use strict';
 try {
   const s = new URLSearchParams(location.search).get('look');
-  const isGlass = s === 'glass';
-  const isSimple = s === 'simple';
-  document.documentElement.classList.toggle('glass', isGlass);
-  document.documentElement.classList.toggle('m3', !isGlass && !isSimple);
+  document.documentElement.classList.remove('glass');
+  document.documentElement.classList.toggle('m3', s !== 'simple');
 } catch {
   document.documentElement.classList.add('m3');
 }

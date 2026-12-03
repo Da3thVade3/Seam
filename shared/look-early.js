@@ -5,9 +5,12 @@
 'use strict';
 try {
   const s = new URLSearchParams(location.search).get('look');
-  document.documentElement.classList.toggle('glass', s !== 'simple');
+  const isGlass = s === 'glass';
+  const isSimple = s === 'simple';
+  document.documentElement.classList.toggle('glass', isGlass);
+  document.documentElement.classList.toggle('m3', !isGlass && !isSimple);
 } catch {
-  document.documentElement.classList.add('glass');
+  document.documentElement.classList.add('m3');
 }
 
 // While the window isn't the one in front (behind another, or hidden), the animations that never

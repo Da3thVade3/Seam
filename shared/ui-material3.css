@@ -1,0 +1,394 @@
+/* TwinDesk (TabDeck fork) — GPL-3.0, see LICENSE. */
+/* General › Appearance › Style › Material 3 (html.m3): Google Material 3 Expressive look
+   for Windows & Linux desktop — dynamic tonal surfaces derived from --accent, pill Navigation
+   Drawer indicators, expressive 20px surface cards, authentic M3 switches (expanding thumb),
+   filled/tonal pill buttons, and M3 connected segmented controls in both Light and Dark themes. */
+
+:root.m3 {
+  --m3-surface: color-mix(in srgb, var(--accent) 2.5%, #fefbff);
+  --m3-surface-low: color-mix(in srgb, var(--accent) 5%, #f5f6fb);
+  --m3-surface-container: color-mix(in srgb, var(--accent) 7%, #eef1f8);
+  --m3-surface-high: color-mix(in srgb, var(--accent) 10.5%, #e6eaf4);
+  --m3-surface-highest: color-mix(in srgb, var(--accent) 14%, #dde2f0);
+  --m3-primary-container: color-mix(in srgb, var(--accent) 18%, #ffffff);
+  --m3-on-primary-container: color-mix(in srgb, var(--accent) 82%, #000000);
+  --m3-outline: rgba(24, 28, 38, 0.24);
+  --m3-outline-variant: color-mix(in srgb, var(--accent) 12%, rgba(24, 28, 38, 0.08));
+  --m3-state-hover: color-mix(in srgb, var(--accent) 8%, transparent);
+  --m3-state-press: color-mix(in srgb, var(--accent) 14%, transparent);
+
+  --content: var(--m3-surface);
+  --sidebar: var(--m3-surface-low);
+  --card: var(--m3-surface-container);
+  --control: var(--m3-surface-high);
+  --control-line: var(--m3-outline-variant);
+  --line: var(--m3-outline-variant);
+  --row-line: var(--m3-outline-variant);
+  --nav-hover: var(--m3-state-hover);
+  --sel-bg: var(--m3-primary-container);
+  --sel-shadow: none;
+  --accent-soft: var(--m3-primary-container);
+  --accent-text: var(--m3-on-primary-container);
+  --shadow: none;
+  --text: #1a1c22;
+  --muted: #565b68;
+  --faint: #848998;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root.m3 {
+    --m3-surface: color-mix(in srgb, var(--accent) 4%, #111318);
+    --m3-surface-low: color-mix(in srgb, var(--accent) 6.5%, #171a22);
+    --m3-surface-container: color-mix(in srgb, var(--accent) 9%, #1e222c);
+    --m3-surface-high: color-mix(in srgb, var(--accent) 12%, #262b37);
+    --m3-surface-highest: color-mix(in srgb, var(--accent) 16%, #2f3544);
+    --m3-primary-container: color-mix(in srgb, var(--accent) 30%, #191d27);
+    --m3-on-primary-container: color-mix(in srgb, var(--accent) 48%, #ffffff);
+    --m3-outline: rgba(230, 234, 245, 0.28);
+    --m3-outline-variant: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.08));
+    --m3-state-hover: color-mix(in srgb, var(--accent) 12%, transparent);
+    --m3-state-press: color-mix(in srgb, var(--accent) 20%, transparent);
+
+    --content: var(--m3-surface);
+    --sidebar: var(--m3-surface-low);
+    --card: var(--m3-surface-container);
+    --control: var(--m3-surface-high);
+    --control-line: var(--m3-outline-variant);
+    --line: var(--m3-outline-variant);
+    --row-line: var(--m3-outline-variant);
+    --nav-hover: var(--m3-state-hover);
+    --sel-bg: var(--m3-primary-container);
+    --sel-shadow: none;
+    --accent-soft: var(--m3-primary-container);
+    --accent-text: var(--m3-on-primary-container);
+    --shadow: none;
+    --text: #e6e8f0;
+    --muted: #a1a7b8;
+    --faint: #757b8d;
+  }
+}
+
+/* ---------- Typography & Shell ---------- */
+.m3 body {
+  background: var(--m3-surface-low);
+  color: var(--text);
+  font: 13.5px/1.45 "TwinDesk Flags", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+/* ---------- M3 Navigation Drawer ---------- */
+.m3 #sidebar {
+  width: 248px;
+  padding: 18px 12px 14px;
+  background: var(--m3-surface-low);
+  border-right: 1px solid var(--m3-outline-variant);
+}
+.m3 .identity {
+  gap: 12px;
+  padding: 4px 10px 18px 8px;
+}
+.m3 .app-mark { width: 48px; height: 48px; }
+.m3 .app-name {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.25px;
+}
+
+/* Device tiles inside drawer: soft M3 tonal cards */
+.m3 #phones, .m3 #pcs { gap: 8px; margin-bottom: 14px; }
+.m3 .phone-tile {
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--m3-surface-container);
+  border: 1px solid var(--m3-outline-variant);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.m3 .phone-tile:hover {
+  background: var(--m3-surface-high);
+}
+.m3 .phone-tile.active {
+  background: var(--m3-primary-container);
+  border-color: transparent;
+  color: var(--m3-on-primary-container);
+}
+.m3 .phone-tile.active .phone-sub {
+  color: var(--m3-on-primary-container);
+  opacity: 0.78;
+}
+.m3 .phone-wall { border-radius: 10px; }
+
+/* Navigation Drawer pill items */
+.m3 #nav { display: flex; flex-direction: column; gap: 3px; }
+.m3 #nav li.sep {
+  height: 1px;
+  background: var(--m3-outline-variant);
+  margin: 10px 12px;
+}
+.m3 .nav-item {
+  height: 40px;
+  padding: 0 14px;
+  gap: 12px;
+  border-radius: 999px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.m3 .nav-item:hover {
+  background: var(--m3-state-hover);
+  color: var(--text);
+}
+.m3 .nav-item.active {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-weight: 650;
+}
+.m3 .nav-item.active .state {
+  color: var(--m3-on-primary-container);
+  opacity: 0.85;
+}
+.m3 .nav-item.active .state.on::before {
+  background: var(--good);
+}
+.m3 .tile {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  box-shadow: none;
+}
+.m3 .tile svg { width: 15px; height: 15px; }
+
+/* ---------- Main Content Canvas ---------- */
+.m3 #content {
+  background: var(--m3-surface);
+}
+.m3 #pages {
+  padding: 12px 32px 40px;
+  max-width: 960px;
+}
+.m3 .page-head {
+  padding: 20px 0 18px;
+  align-items: center;
+}
+.m3 .page-head h1 {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  margin-bottom: 4px;
+}
+.m3 .page-head p {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+/* ---------- Expressive M3 Surface Cards & Rows ---------- */
+.m3 .card, .m3 .dir-card {
+  background: var(--m3-surface-container);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: 22px;
+  box-shadow: none;
+  margin-bottom: 18px;
+}
+.m3 .card-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--m3-on-primary-container);
+  margin: 4px 6px 8px;
+}
+.m3 .row {
+  min-height: 54px;
+  padding: 11px 18px;
+  gap: 14px;
+  transition: background 0.14s ease;
+}
+.m3 .row + .row::before {
+  left: 18px;
+  right: 18px;
+  background: var(--m3-outline-variant);
+}
+.m3 .row .label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.m3 .row .hint {
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+.m3 .row.clickable:hover {
+  background: var(--m3-state-hover);
+}
+.m3 .note {
+  padding: 14px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--m3-outline-variant);
+}
+.m3 .note.info {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: transparent;
+}
+.m3 .banner, .m3 .pair-pop, .m3 .updater-pop, .m3 .sf-sheet {
+  background: var(--m3-surface-high);
+  border-radius: 24px;
+  border: 1px solid var(--m3-outline-variant);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+/* ---------- Authentic Material 3 Switches ---------- */
+.m3 .switch {
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--m3-surface-highest);
+  border: 2px solid var(--m3-outline);
+  transition: background 0.2s cubic-bezier(0.2, 0, 0, 1), border-color 0.2s ease;
+}
+.m3 .switch::after {
+  top: 50%;
+  left: 5px;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: var(--muted);
+  box-shadow: none;
+  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), width 0.2s ease, height 0.2s ease, background 0.2s ease;
+}
+.m3 .switch:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.m3 .switch:checked::after {
+  width: 20px;
+  height: 20px;
+  left: 3px;
+  transform: translate(19px, -50%);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- M3 Pill Buttons & Filled Tonal Buttons ---------- */
+.m3 .btn {
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--m3-surface-high);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: none;
+  transition: background 0.15s ease, transform 0.1s ease, filter 0.15s ease;
+}
+.m3 .btn:hover:not(:disabled) {
+  background: var(--m3-surface-highest);
+}
+.m3 .btn.primary {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: transparent;
+}
+.m3 .btn.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.m3 .btn.small {
+  padding: 5px 14px;
+  font-size: 12.5px;
+}
+.m3 .btn.link, .m3 .card-title .btn.link {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent-text);
+  padding: 5px 12px;
+}
+.m3 .btn.link:hover:not(:disabled) {
+  background: var(--m3-state-hover);
+}
+.m3 .btn.danger {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
+}
+
+/* ---------- M3 Connected Segmented Buttons & Selects ---------- */
+.m3 .seg {
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--m3-surface-high);
+  border: 1px solid var(--m3-outline-variant);
+  gap: 2px;
+}
+.m3 .seg button {
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.m3 .seg button:hover { color: var(--text); }
+.m3 .seg button.on {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  box-shadow: none;
+  font-weight: 650;
+}
+
+.m3 select {
+  padding: 7px 28px 7px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--m3-outline-variant);
+  background: var(--m3-surface-high);
+  box-shadow: none;
+}
+
+/* ---------- M3 Tabs, Section Nav & Overview Tiles ---------- */
+.m3 .tab-bar {
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--m3-surface-container);
+  border: 1px solid var(--m3-outline-variant);
+}
+.m3 .tab-item, .m3 .tab-btn { border-radius: 999px; }
+.m3 .tab-item.active {
+  background: var(--m3-primary-container);
+  box-shadow: none;
+}
+.m3 .tab-item.active .tab-btn { color: var(--m3-on-primary-container); }
+
+.m3 .sec-link {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+.m3 .sec-link.active {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+}
+
+.m3 .dv-tile, .m3 .dv-qs-tile, .m3 .sm-card, .m3 .sm-side, .m3 .sm-bar, .m3 .sm-tile {
+  border-radius: 20px;
+  border-color: var(--m3-outline-variant);
+}
+.m3 .dv-tile.on, .m3 .dv-qs-tile.on {
+  background: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  border-color: transparent;
+}
+.m3 .dv-tile.on .dv-tile-state {
+  color: var(--m3-on-primary-container);
+  opacity: 0.8;
+}
+.m3 .dv-tile.on .dv-tile-ico {
+  background: var(--accent) !important;
+  color: #ffffff;
+}
+.m3 .pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 650;
+}
+.m3 .gear-btn {
+  border-radius: 999px;
+  background: var(--m3-surface-high);
+}
+.m3 .gear-btn:hover {
+  background: var(--m3-surface-highest);
+}

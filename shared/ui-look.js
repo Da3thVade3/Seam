@@ -12,18 +12,25 @@
   let applied = '';
 
   UI.look = (look) => {
-    if (look && look.style) document.documentElement.classList.toggle('glass', look.style !== 'simple');
+    if (look && look.style) {
+      document.documentElement.classList.toggle('glass', look.style === 'glass');
+      document.documentElement.classList.toggle('m3', look.style === 'material3');
+    }
     const c = look && look.color;
     if (!c || c === applied) return;
     applied = c;
     document.documentElement.style.setProperty('--accent', c);
   };
 
-  // Glass (the default: the iPad app's look) or Simple (flat, as before).
+  // Material 3 (the default), Glass, or Simple.
   UI.styleRow = (onChange) => {
-    const seg = UI.segmented([{ value: 'glass', label: t('look.glass') }, { value: 'simple', label: t('look.simple') }], onChange);
-    const row = UI.row(t('Style'), t('Glass: soft colours from the accent behind translucent cards'), [seg.el]);
-    row.render = (v) => seg.set(v === 'simple' ? 'simple' : 'glass');
+    const seg = UI.segmented([
+      { value: 'material3', label: t('look.material3') },
+      { value: 'glass', label: t('look.glass') },
+      { value: 'simple', label: t('look.simple') },
+    ], onChange);
+    const row = UI.row(t('Style'), t('Material 3: expressive tonal surfaces and pill controls. Glass: translucent frosted cards.'), [seg.el]);
+    row.render = (v) => seg.set(v === 'glass' || v === 'simple' ? v : 'material3');
     return row;
   };
 

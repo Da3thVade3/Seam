@@ -82,14 +82,15 @@ UI.tab({
       const fPatchBtn = UI.button(I18n.t('Apply JS patch'), () => runForkOp('applyLocal'), 'small');
       const fWinBtn = UI.button(I18n.t('Build Windows Pro'), () => runForkOp('build', { target: 'windows' }), 'small');
       const fAndBtn = UI.button(I18n.t('Build Android'), () => runForkOp('build', { target: 'android' }), 'small');
+      const fPhoneBtn = UI.button(I18n.t('Update phones (ADB)'), () => runForkOp('updatePhones'), 'small');
       const fActBtn = UI.button(I18n.t('Actions ↗'), () => api.forkSync({ op: 'openActions', url: forkState && forkState.forkRepo ? `https://github.com/${forkState.forkRepo}/actions` : undefined }), 'small');
-      const fToolsRow = UI.row(I18n.t('Deploy & build'), I18n.t('Apply JS/CSS changes in 1 second, or trigger full installers via GitHub Actions'), [fPatchBtn, fWinBtn, fAndBtn, fActBtn]);
+      const fToolsRow = UI.row(I18n.t('Deploy & build'), I18n.t('Hot-patch desktop JS, build installers on GitHub Actions, or update phones in place (keeps all settings)'), [fPatchBtn, fWinBtn, fAndBtn, fPhoneBtn, fActBtn]);
 
       forkCard = UI.card(I18n.t('Fork sync'), [fMainRow, fNote, fWarn, fReviewRow, fToolsRow], { cls: 'keep-on' });
 
       const paintFork = () => {
         const st = forkState;
-        for (const b of [fCheckBtn, fSyncBtn, fMineBtn, fTheirsBtn, fPatchBtn, fWinBtn, fAndBtn]) b.disabled = forkBusy;
+        for (const b of [fCheckBtn, fSyncBtn, fMineBtn, fTheirsBtn, fPatchBtn, fWinBtn, fAndBtn, fPhoneBtn]) b.disabled = forkBusy;
         if (forkBusy) {
           fStatus.textContent = I18n.t('Working…');
           return;
@@ -114,6 +115,13 @@ UI.tab({
         if (st.status === 'patching') {
           fStatus.textContent = I18n.t('Applying patch…');
           fNote.set(I18n.t('Approve the Windows UAC prompt to copy updated files and restart TwinDesk.'));
+          fWarn.set('');
+          return;
+        }
+        if (st.status === 'phones_updated') {
+          fStatus.textContent = I18n.t('Phones updated');
+          const names = (st.devices || []).map((d) => d.device).join(', ');
+          fNote.set(`Updated ${names} in place with ${st.apk || 'latest APK'} — all pairings and settings kept.`);
           fWarn.set('');
           return;
         }
@@ -169,7 +177,7 @@ UI.tab({
         paintFork();
         try {
           const res = await api.forkSync({ op, ...extra });
-          forkState = op === 'build' || op === 'applyLocal' ? { ...(forkState || {}), ...res } : res;
+          forkState = op === 'build' || op === 'applyLocal' || op === 'updatePhones' ? { ...(forkState || {}), ...res } : res;
         } catch (e) {
           forkState = { ...(forkState || {}), ok: false, error: String(e && e.message || e) };
         }

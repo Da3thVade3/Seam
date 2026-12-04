@@ -90,6 +90,7 @@ const CUSTOM_FEATURES = [
       'windows/mesh/ipc.js',
       'windows/preload-app.js',
       'windows/mesh/preload-app.js',
+      'android/app/src/main/java/com/twindesk/android/Updates.kt',
     ],
   },
 ];
@@ -456,10 +457,96 @@ async function triggerBuild({ repo: preferred, target = 'windows' } = {}) {
   };
 }
 
+function findAdb() {
+  const candidates = [
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Android', 'Sdk', 'platform-tools', 'adb.exe'),
+    path.join(path.dirname(process.execPath), 'resources', 'app', 'windows', 'vendor', 'adb', 'adb.exe'),
+    path.join(os.homedir(), 'AppData', 'Local', 'Android', 'Sdk', 'platform-tools', 'adb.exe'),
+  ].filter(Boolean);
+  for (const p of candidates) {
+    try { if (fs.existsSync(p)) return p; } catch (_) { /* skip */ }
+  }
+  return 'adb';
+}
+
+// Update all connected Android devices IN PLACE (`adb install -r`) from the fork's latest release
+// APK (never uninstalls, so pairings, permissions, and settings stay intact).
+async function updateAndroidDevices({ repo: preferred, apkPath } = {}) {
+  const repo = findRepo(preferred);
+  if (!repo) return { ok: false, error: 'Local fork repository not found.' };
+  const originUrl = (await git(repo, ['remote', 'get-url', 'origin'])).out;
+  const forkRepo = parseRepoSlug(originUrl);
+  const adb = findAdb();
+
+  const devRes = await runCmd(adb, ['devices', '-l'], { timeout: 15000 });
+  if (!devRes.ok) return { ok: false, error: devRes.err || 'ADB is not available.' };
+
+  // Deduplicate physical devices (e.g. same phone connected via both :5555 and wireless TLS).
+  const rawIds = devRes.out.split(/\r?\n/).slice(1)
+    .map((l) => l.trim().split(/\s+/))
+    .filter((p) => p.length >= 2 && p[1] === 'device')
+    .map((p) => ({ id: p[0], model: (p.find((x) => x.startsWith('model:')) || '').slice(6) }));
+  if (!rawIds.length) {
+    return { ok: false, error: 'No Android devices connected over ADB. Connect via USB or Wireless Debugging first.' };
+  }
+
+  const seenSerial = new Set();
+  const devices = [];
+  for (const d of rawIds) {
+    const sn = (await runCmd(adb, ['-s', d.id, 'shell', 'getprop', 'ro.serialno'], { timeout: 10000 })).out || d.id;
+    if (seenSerial.has(sn)) continue;
+    seenSerial.add(sn);
+    devices.push({ id: d.id, serial: sn, model: d.model || d.id });
+  }
+
+  let apk = apkPath && fs.existsSync(apkPath) ? apkPath : '';
+  if (!apk) {
+    const dlDir = path.join(os.homedir(), 'Downloads', 'TwinDesk');
+    fs.mkdirSync(dlDir, { recursive: true });
+    const ver = readVersion(repo);
+    const wantTag = ver ? `v${ver}-fullkvm` : '';
+    const tryTags = [wantTag, ver ? `v${ver}` : '', ''].filter((x, i, a) => a.indexOf(x) === i);
+    for (const tag of tryTags) {
+      const args = ['release', 'download', ...(tag ? [tag] : []), '-R', forkRepo, '-p', 'TwinDesk-*-full.apk', '-D', dlDir, '--clobber'];
+      const dl = await runCmd('gh', args, { cwd: repo, timeout: 120000 });
+      if (dl.ok) break;
+    }
+    const found = fs.readdirSync(dlDir)
+      .filter((f) => /^TwinDesk-.*-full\.apk$/i.test(f))
+      .map((f) => ({ f: path.join(dlDir, f), mt: fs.statSync(path.join(dlDir, f)).mtimeMs }))
+      .sort((a, b) => b.mt - a.mt);
+    if (found.length) apk = found[0].f;
+  }
+  if (!apk) return { ok: false, error: 'No signed TwinDesk-*-full.apk found. Click Build Android first.' };
+
+  const results = [];
+  for (const d of devices) {
+    const r = await runCmd(adb, ['-s', d.id, 'install', '-r', apk], { timeout: 120000 });
+    const out = `${r.out}\n${r.err}`.trim();
+    const mismatch = /INSTALL_FAILED_UPDATE_INCOMPATIBLE/i.test(out);
+    results.push({
+      device: d.model,
+      id: d.id,
+      ok: r.ok && /Success/i.test(out),
+      mismatch,
+      detail: mismatch ? 'Different signing key on device (needs one-time clean install to switch to permanent key)' : (out.split(/\r?\n/).pop() || (r.ok ? 'Installed' : 'Failed')),
+    });
+  }
+  const allOk = results.every((x) => x.ok);
+  return {
+    ok: allOk,
+    status: allOk ? 'phones_updated' : 'phones_partial',
+    apk: path.basename(apk),
+    devices: results,
+    error: allOk ? '' : results.filter((x) => !x.ok).map((x) => `${x.device}: ${x.detail}`).join('; '),
+  };
+}
+
 module.exports = {
   UPSTREAM_REPO,
   CUSTOM_FEATURES,
   findRepo,
+  findAdb,
   classifyOverlaps,
   isNativeFile,
   buildReviewPrompt,
@@ -467,4 +554,5 @@ module.exports = {
   sync,
   applyLocal,
   triggerBuild,
+  updateAndroidDevices,
 };

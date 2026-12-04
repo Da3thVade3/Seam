@@ -191,6 +191,7 @@ function setupIpc(ctx) {
     if (r.op === 'sync') return fsync.sync({ strategy: r.strategy || 'safe', push: r.push !== false });
     if (r.op === 'applyLocal') return fsync.applyLocal({});
     if (r.op === 'build') return fsync.triggerBuild({ target: r.target || 'windows' });
+    if (r.op === 'updatePhones') return fsync.updateAndroidDevices({});
     if (r.op === 'copyPrompt') { if (typeof r.text === 'string' && r.text) clipboard.writeText(r.text); return { ok: true }; }
     if (r.op === 'openRepo') { const dir = fsync.findRepo(); if (dir) shell.openPath(dir); return { ok: !!dir }; }
     if (r.op === 'openActions') { const url = typeof r.url === 'string' && /^https:\/\/github\.com\//.test(r.url) ? r.url : 'https://github.com/Da3thVade3/TwinDesk/actions'; shell.openExternal(url); return { ok: true }; }

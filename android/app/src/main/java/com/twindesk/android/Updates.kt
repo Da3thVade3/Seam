@@ -221,7 +221,7 @@ class Updates(private val core: Core) {
     }
 
     companion object {
-        private const val REPO = "InukaAsith/TwinDesk"
+        private const val REPO = "Da3thVade3/TwinDesk"
         private const val API = "https://api.github.com/repos/$REPO/releases/latest"
         const val RELEASES = "https://github.com/$REPO/releases"
         private const val FIRST_DELAY = 15_000L
@@ -229,10 +229,11 @@ class Updates(private val core: Core) {
 
         private class Version(val nums: List<Int>, val pre: String)
 
-        // "v1.2.3" / "1.2" / "1.2.3-beta.1"; null when it isn't a version.
+        // "v1.2.3" / "1.2" / "1.2.3-beta.1" / "v3.3.3-fullkvm"; null when it isn't a version.
         private fun parse(v: String): Version? {
             val m = Regex("""^v?(\d+(?:\.\d+){0,3})(?:-([0-9A-Za-z.-]+))?""").find(v.trim()) ?: return null
-            return Version(m.groupValues[1].split('.').map { it.toInt() }, m.groupValues[2])
+            val pre = m.groupValues[2].let { if (it.equals("fullkvm", ignoreCase = true)) "" else it }
+            return Version(m.groupValues[1].split('.').map { it.toInt() }, pre)
         }
 
         // > 0 when a is newer than b. A pre-release is older than the same version without one.

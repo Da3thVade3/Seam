@@ -159,7 +159,7 @@
     id: 'fullkvm',
     order: 96,
     bottom: true, // with Phone unlock, Multi-device, General and About: not one of the pages Arrange moves (shared/ui-arrange.js)
-    for: ['computer'], // this computer's own; not with a phone, a tablet or a TV in session
+    for: ['computer', 'android', 'ios'], // this computer's own; also needed when a phone/tablet is connected (Phone unlock opens this page)
     icon: 'fullkvm', // the icon sets (windows/ and linux/ui-kit.js, mac/control.js)
     title: TITLE,
     color: COLOR,
@@ -301,7 +301,7 @@
     id: 'biounlock',
     order: 97,
     bottom: true,
-    for: ['android', 'ios'], // only with a phone or tablet in session (a TV can't)
+    for: ['computer', 'android', 'ios'], // always reachable on this computer (even before a phone connects; a TV can't)
     icon: 'biounlock',
     title: 'Phone unlock',
     color: PHONE_COLOR,

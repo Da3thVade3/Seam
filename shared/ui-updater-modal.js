@@ -197,11 +197,18 @@
     laterBtn.className = 'btn updater-btn-later';
     laterBtn.textContent = t('Remind Me Later');
 
-    const updateBtn = document.createElement('button');
-    updateBtn.className = 'btn primary updater-btn-update';
-    updateBtn.textContent = t('Update Now');
+    const hasForkSync = !!(window.macshare && window.macshare.forkSync);
+    const forkSyncBtn = hasForkSync ? document.createElement('button') : null;
+    if (forkSyncBtn) {
+      forkSyncBtn.className = 'btn primary updater-btn-forksync';
+      forkSyncBtn.textContent = t('Sync My Fork');
+    }
 
-    rightActions.append(laterBtn, updateBtn);
+    const updateBtn = document.createElement('button');
+    updateBtn.className = hasForkSync ? 'btn updater-btn-update' : 'btn primary updater-btn-update';
+    updateBtn.textContent = hasForkSync ? t('Install Upstream') : t('Update Now');
+
+    rightActions.append(laterBtn, updateBtn, ...(forkSyncBtn ? [forkSyncBtn] : []));
     actions.append(leftActions, rightActions);
 
     modal.append(head, assetBar, notesWrap, actions);
@@ -210,6 +217,13 @@
 
     // Event Listeners
     laterBtn.onclick = () => hide();
+    if (forkSyncBtn) {
+      forkSyncBtn.onclick = () => {
+        hide();
+        if (window.UI && typeof window.UI.go === 'function') window.UI.go('about');
+        setTimeout(() => { if (typeof window.TwinDeskForkSyncCheck === 'function') window.TwinDeskForkSyncCheck(); }, 150);
+      };
+    }
     skipBtn.onclick = () => {
       const u = lastUpdates;
       if (u && u.latest && window.macshare && window.macshare.skipUpdate) {

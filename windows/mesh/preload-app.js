@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('macshare', {
   unskipUpdate: call('unskipUpdate'),
   checkUpdates: call('checkUpdates'),
   openUpdate: call('openUpdate'),
+  forkSync: call('forkSync'),
   openLink: call('openLink'),
   setMonitor: call('setMonitor'),
   setClipboard: call('setClipboard'),

@@ -45,13 +45,142 @@ UI.tab({
     const updUnskip = UI.button(I18n.t('Don’t skip'), () => api.unskipUpdate && api.unskipUpdate(), 'small');
     const updGet = UI.button(I18n.t('Download'), () => api.openUpdate(), 'small primary'); // Install now where this copy updates in place
     const updWeb = UI.button(I18n.t('Download'), () => api.openLink('releases'), 'small'); // the release on GitHub, beside Install now
-    const updRow = UI.row('TwinDesk', '', [updStatus, updNotes, updUnskip, updGet, updWeb, updCheck], { literal: true });
+    const updSync = api.forkSync ? UI.button(I18n.t('Sync fork'), () => { if (forkCard) forkCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); runForkOp('sync', { strategy: 'safe' }); }, 'small primary') : null;
+    const updRow = UI.row('TwinDesk', '', [updStatus, updNotes, updUnskip, ...(updSync ? [updSync] : []), updGet, updWeb, updCheck], { literal: true });
     const updAuto = UI.switch((v) => api.setUpdates({ auto: v }), { label: I18n.t('Check for updates automatically') });
     // Install updates by themselves (shared/selfupdate.js), where this copy can update in place.
     const updInstall = UI.switch((v) => api.setUpdates({ install: v }), { label: I18n.t('Install updates automatically') });
     const instRow = UI.row(I18n.t('Install automatically'), I18n.t('Downloads a new version and installs it while this computer is idle. Settings and permissions stay'), [updInstall]);
 
     const autoRow = UI.row(I18n.t('Check automatically'), I18n.t('Looks for new releases on GitHub every few hours'), [updAuto]);
+
+    // Personal fork sync (shared/forksync.js): pull upstream InukaAsith/TwinDesk, detect overlaps with custom features, test, push, patch/build.
+    let forkCard = null;
+    let forkState = null;
+    let forkBusy = false;
+    let forkCheckedOnce = false;
+    let runForkOp = () => {};
+    if (api.forkSync) {
+      const fStatus = el('span', { class: 'value' });
+      const fCheckBtn = UI.button(I18n.t('Check upstream'), () => runForkOp('check'), 'small');
+      const fSyncBtn = UI.button(I18n.t('Pull & update fork'), () => runForkOp('sync', { strategy: 'safe' }), 'small primary');
+      const fMainRow = UI.row('Fork sync (Da3thVade3/TwinDesk)', 'Pulls upstream updates and keeps your custom features on top', [fStatus, fSyncBtn, fCheckBtn], { literal: true });
+
+      const fNote = UI.note('info', '');
+      const fWarn = UI.note('warn', '');
+      const fCopyBtn = UI.button(I18n.t('Copy AI review prompt'), async () => {
+        if (!forkState || !forkState.reviewPrompt) return;
+        await api.forkSync({ op: 'copyPrompt', text: forkState.reviewPrompt });
+        fCopyBtn.textContent = I18n.t('Copied!');
+        setTimeout(() => { fCopyBtn.textContent = I18n.t('Copy AI review prompt'); }, 2200);
+      }, 'small primary');
+      const fMineBtn = UI.button(I18n.t('Keep mine & sync'), () => runForkOp('sync', { strategy: 'keep-mine' }), 'small');
+      const fTheirsBtn = UI.button(I18n.t('Use upstream & sync'), () => runForkOp('sync', { strategy: 'take-theirs' }), 'small');
+      const fReviewRow = UI.row(I18n.t('Overlapping features detected'), I18n.t('Compare implementations before merging so you keep the better one'), [fCopyBtn, fMineBtn, fTheirsBtn]);
+      fReviewRow.hidden = true;
+
+      const fPatchBtn = UI.button(I18n.t('Apply JS patch'), () => runForkOp('applyLocal'), 'small');
+      const fWinBtn = UI.button(I18n.t('Build Windows Pro'), () => runForkOp('build', { target: 'windows' }), 'small');
+      const fAndBtn = UI.button(I18n.t('Build Android'), () => runForkOp('build', { target: 'android' }), 'small');
+      const fActBtn = UI.button(I18n.t('Actions ↗'), () => api.forkSync({ op: 'openActions', url: forkState && forkState.forkRepo ? `https://github.com/${forkState.forkRepo}/actions` : undefined }), 'small');
+      const fToolsRow = UI.row(I18n.t('Deploy & build'), I18n.t('Apply JS/CSS changes in 1 second, or trigger full installers via GitHub Actions'), [fPatchBtn, fWinBtn, fAndBtn, fActBtn]);
+
+      forkCard = UI.card(I18n.t('Fork sync'), [fMainRow, fNote, fWarn, fReviewRow, fToolsRow], { cls: 'keep-on' });
+
+      const paintFork = () => {
+        const st = forkState;
+        for (const b of [fCheckBtn, fSyncBtn, fMineBtn, fTheirsBtn, fPatchBtn, fWinBtn, fAndBtn]) b.disabled = forkBusy;
+        if (forkBusy) {
+          fStatus.textContent = I18n.t('Working…');
+          return;
+        }
+        if (!st) {
+          fStatus.textContent = '';
+          fSyncBtn.hidden = true;
+          fReviewRow.hidden = true;
+          fNote.set('');
+          fWarn.set('');
+          return;
+        }
+        if (st.forkRepo) fMainRow.querySelector('.row-title') && (fMainRow.querySelector('.row-title').textContent = `Fork sync (${st.forkRepo})`);
+        if (!st.ok && st.status !== 'review_needed') {
+          fStatus.textContent = I18n.t('Error');
+          fWarn.set(st.error || 'Fork sync failed');
+          fNote.set('');
+          fSyncBtn.hidden = !(st.behind > 0);
+          fReviewRow.hidden = !st.needsReview;
+          return;
+        }
+        if (st.status === 'patching') {
+          fStatus.textContent = I18n.t('Applying patch…');
+          fNote.set(I18n.t('Approve the Windows UAC prompt to copy updated files and restart TwinDesk.'));
+          fWarn.set('');
+          return;
+        }
+        if (st.started && st.started.length) {
+          fStatus.textContent = I18n.t('Build started');
+          fNote.set(I18n.t('Triggered GitHub Actions ({what}) for {tag}. Check progress in Actions.', { what: st.started.join(', '), tag: st.tag || '' }));
+          fWarn.set('');
+          return;
+        }
+        const verTag = st.latestTag || (st.upstreamVersion ? 'v' + st.upstreamVersion : 'upstream/main');
+        if (st.status === 'synced') {
+          fStatus.textContent = I18n.t('Synced ({tag})', { tag: st.mergedTag || verTag });
+          const parts = [
+            `Merged ${st.mergedCommits || 0} upstream commit(s) and ran ${(st.tests || []).length} test(s) cleanly.`,
+            st.pushed ? `Pushed to ${st.forkRepo}.` : (st.pushError ? `Merged locally (push failed: ${st.pushError}).` : 'Merged locally.'),
+            st.nativeChanged ? 'Native Windows/Android files changed — click Build Windows Pro / Build Android.' : 'Pure JS/CSS update — click Apply JS patch to update this app in 1 second.',
+          ];
+          fNote.set(parts.join(' '));
+          fWarn.set('');
+          fSyncBtn.hidden = true;
+          fReviewRow.hidden = true;
+          return;
+        }
+        if (st.behind === 0) {
+          fStatus.textContent = I18n.t('Up to date ({tag})', { tag: verTag });
+          fMainRow.setHint(`On ${st.branch || 'main'} (${st.headSha || ''}) · ${st.ahead || 0} custom fork commit(s) on top of ${st.upstreamRepo || 'InukaAsith/TwinDesk'}`);
+          fSyncBtn.hidden = true;
+          fReviewRow.hidden = true;
+          fNote.set('');
+          fWarn.set(st.dirty ? 'Local repository has uncommitted changes.' : '');
+          return;
+        }
+        fStatus.textContent = I18n.t('{count} upstream update(s)', { count: st.behind });
+        const summary = (st.commits || []).slice(0, 4).map((c) => `${c.sha} ${c.subject}`).join(' · ');
+        fMainRow.setHint(`${verTag} available (${st.currentVersion || ''} → ${st.upstreamVersion || ''}). ${summary}`);
+        fSyncBtn.hidden = false;
+        if (st.needsReview) {
+          const feats = (st.overlaps && st.overlaps.features ? st.overlaps.features : []).map((f) => `${f.name} (${f.files.join(', ')})`);
+          const conf = st.conflicts && st.conflicts.length ? ` Direct merge conflicts: ${st.conflicts.join(', ')}.` : '';
+          fWarn.set(`Upstream touches custom fork features: ${feats.join('; ') || 'see conflicts'}.${conf} Copy the AI review prompt to compare implementations and keep the best one, or pick a side below.`);
+          fNote.set('');
+          fReviewRow.hidden = false;
+        } else {
+          fWarn.set('');
+          fNote.set(`Clean update — zero overlap with your custom fork features.${st.nativeChanged ? ' Includes native/Android changes (rebuild recommended after sync).' : ' JS/CSS only (can hot-patch locally after sync).'}`);
+          fReviewRow.hidden = true;
+        }
+      };
+
+      runForkOp = async (op, extra = {}) => {
+        if (forkBusy) return;
+        forkBusy = true;
+        paintFork();
+        try {
+          const res = await api.forkSync({ op, ...extra });
+          forkState = op === 'build' || op === 'applyLocal' ? { ...(forkState || {}), ...res } : res;
+        } catch (e) {
+          forkState = { ...(forkState || {}), ok: false, error: String(e && e.message || e) };
+        }
+        forkBusy = false;
+        paintFork();
+      };
+      window.TwinDeskForkSyncCheck = () => {
+        if (forkCard) forkCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        runForkOp('check');
+      };
+    }
 
     const pc = facts(I18n.t('This computer'), ['Computer name', 'System', 'Kernel', 'Processor', 'Memory', 'Architecture']);
     const build = facts(I18n.t('This app'), ['Version', 'Built for', 'Electron', 'Chromium', 'Node.js']);
@@ -66,6 +195,7 @@ UI.tab({
         autoRow,
         instRow,
       ], { cls: 'keep-on' }),
+      ...(forkCard ? [forkCard] : []),
       UI.card(I18n.t('Made by'), [
         UI.row('Inuka Asith', 'inukaasith.vercel.app', [link(I18n.t('Portfolio'), 'portfolio')]),
         UI.row(I18n.t('Source code'), 'github.com/InukaAsith/TwinDesk', [link('GitHub', 'github')]),
@@ -84,6 +214,10 @@ UI.tab({
 
     return (s) => {
       if (editions) editions.render(s);
+      if (api.forkSync && !forkCheckedOnce) {
+        forkCheckedOnce = true;
+        runForkOp('check', { fetch: false }); // fast local status on open; click Check upstream to fetch
+      }
       const a = s.about || { app: {}, pc: {} };
       nameEl.textContent = a.app.name || 'TwinDesk';
       verEl.textContent = I18n.t('Version {version}', { version: a.app.version || s.version || '' });
@@ -101,7 +235,7 @@ UI.tab({
       const u = s.updates;
       // The Microsoft Store's copy: the Store updates it, nothing to check or install here.
       if (u && u.store) {
-        for (const b of [updCheck, updNotes, updUnskip, updGet, updWeb]) b.hidden = true;
+        for (const b of [updCheck, updNotes, updUnskip, updGet, updWeb, ...(updSync ? [updSync] : [])]) b.hidden = true;
         autoRow.hidden = true;
         instRow.hidden = true;
         updStatus.textContent = '';
@@ -110,6 +244,7 @@ UI.tab({
         updAuto.set(u.auto);
         updCheck.disabled = u.checking;
         updGet.hidden = !u.available;
+        if (updSync) updSync.hidden = !u.available;
         updNotes.hidden = !u.available;
         updUnskip.hidden = !u.available || !u.skipped;
         updStatus.textContent = u.checking ? I18n.t('Checking…')

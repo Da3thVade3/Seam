@@ -419,6 +419,8 @@ async function applyLocal({ repo: preferred, installDir } = {}) {
     "    Copy-Item -LiteralPath $_.FullName -Destination $target -Force",
     "  }",
     "}",
+    "$srcPkg = Join-Path $src 'windows\\package.json'; $dstPkg = Join-Path $dst 'package.json'",
+    "if ((Test-Path $srcPkg) -and (Test-Path $dstPkg)) { $v = (Get-Content $srcPkg -Raw | ConvertFrom-Json).version; $p = Get-Content $dstPkg -Raw | ConvertFrom-Json; if ($v -and $p.version -ne $v) { $p.version = $v; $p | ConvertTo-Json -Depth 10 | Set-Content $dstPkg -Encoding UTF8 } }",
     `Start-Process -FilePath 'explorer.exe' -ArgumentList '${exePath.replace(/'/g, "''")}'`,
   ].join('\r\n');
   fs.writeFileSync(scriptPath, ps, 'utf8');

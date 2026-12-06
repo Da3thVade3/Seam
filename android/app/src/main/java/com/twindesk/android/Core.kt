@@ -129,6 +129,13 @@ class Core private constructor(val ctx: Context) : Link.Events {
 
     val host: Host? get() = if (link.connected) link.host else null
     val returning: Host? get() = if (!link.connected) returnHost() else null
+    // When both a computer (link) and another Android device (peer) are connected simultaneously,
+    // controls which one the app's main pages show without disconnecting the other.
+    @Volatile var focusPeer: Boolean = false
+    fun selectPeerView(showPeer: Boolean) {
+        focusPeer = showPeer && peer.connected
+        changed()
+    }
 
     // Not after Exit (the notification's): Android brings the process back for the notification
     // listener or the Accessibility service, and nothing should start or show then. wake() (TwinService.start:
@@ -214,7 +221,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (returnHost() != null) { returnAfter = 0L; returnTick(); return }
         val h = resumeLater ?: return
         resumeLater = null
-        if (link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
+        if (link.connected || link.state == "connecting" || link.pair != null) return
         val known = store.hosts().find { it.id == h.id } ?: return
         Log.i("TwinDesk", "opened: reconnecting to ${known.name}")
         bg.execute { connect(known) }
@@ -246,7 +253,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         val want = bleOn && ble.allowed() && ble.radioOn && (!link.connected || link.ble)
         ble.scan(want)
         if (!bleOn && ble.found.isNotEmpty()) ble.stop()
-        serve.advertise(bleOn && serve.allowed() && ble.radioOn && !link.connected && !peer.connected) // a phone holds the session: computers wait
+        serve.advertise(bleOn && serve.allowed() && ble.radioOn && !link.connected)
         if (!bleOn && serve.found.isNotEmpty()) serve.stop()
         val h = link.host
         if (link.connected && !link.ble) screen.onWifi()
@@ -382,7 +389,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // it now, an unpaired one is shown as an invite (Pair asks it for a pipe again).
     private fun onServeOpen(f: Found, port: Int): Boolean {
         val h = store.hosts().find { it.id == f.id }
-        if (h == null || link.connected || link.state == "connecting" || link.pair != null || peer.connected) {
+        if (h == null || link.connected || link.state == "connecting" || link.pair != null) {
             if (h == null) onInvite(f.copy(invited = true))
             return false
         }
@@ -398,7 +405,6 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // paired with it yet: pair through the cable (no Wi-Fi needed), then the session follows.
     fun connectWired(id: String, port: Int, nonce: String, name: String) {
         if (link.host?.id == id && link.wired && link.state in setOf("connected", "connecting")) return
-        if (peer.connected) { Log.i("TwinDesk", "USB: ${name.ifEmpty { id }} found, but another phone is connected"); return }
         val h = store.hosts().find { it.id == id }
         if (h == null) {
             if (link.pair != null && link.pair?.phase != "failed") { Log.i("TwinDesk", "USB: already pairing"); return }
@@ -540,8 +546,6 @@ class Core private constructor(val ctx: Context) : Link.Events {
     private fun onInvite(f: Found) {
         val h = store.hosts().find { it.id == f.id }
         if (h != null) {
-            // A phone holds the session (one at a time): the computer waits; Connect here takes it back.
-            if (peer.connected) { Log.i("TwinDesk", "invite from ${f.name}: a phone holds the session"); return }
             Log.i("TwinDesk", "invite from ${f.name}: connecting")
             if (link.host?.id == h.id && (link.state == "connected" || link.state == "connecting")) return
             if (!f.address.startsWith("ble:") && !f.address.startsWith("blp:")) {
@@ -572,8 +576,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
         rememberReturn(host, link.sessionMarker())
         resumeUntil = 0
         Notify.cancelInvite(ctx)
-        // One session: a phone's ends (Peer.started ends ours the other way).
-        if (peer.connected) { Log.i("TwinDesk", "ending the phone session for ${host.name}"); peer.disconnect() }
+        // Keep any active phone/tablet session running alongside the computer session!
+        if (!peer.connected) focusPeer = false
         // Tells the computer which of its USB devices this is (its screen and input use that one).
         if (link.wired) link.send(JSONObject().put("t", "phone.wired").put("nonce", wiredNonce))
         // Paired through the cable: its network address once discovery has seen it.
@@ -665,7 +669,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
 
     @Synchronized private fun returnTick() {
         val h = returnHost() ?: return
-        if (inBackground() || link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
+        if (inBackground() || link.connected || link.state == "connecting" || link.pair != null) return
         val now = System.currentTimeMillis()
         if (now < returnAfter) return
         val seen = discovery.found[h.id]
@@ -683,7 +687,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
             val same = gen == returnGeneration && returnHost()?.let { it.id == h.id && it.fp == h.fp } == true
             val paused = same && inBackground()
             link.denyCode = if (paused) "paused" else "local"
-            same && !paused && !peer.connected
+            same && !paused
         }
     }
 
@@ -691,7 +695,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
 
     private fun resume() {
         val h = resumeHost ?: return
-        if (System.currentTimeMillis() > resumeUntil || link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
+        if (System.currentTimeMillis() > resumeUntil || link.connected || link.state == "connecting" || link.pair != null) return
         if (inBackground()) { resumeLater = h; return }
         Log.i("TwinDesk", "resuming the session with ${h.name}")
         val until = resumeUntil

@@ -112,10 +112,15 @@ fun AndroidSection(core: Core, v: Int) {
     // what both phones can do while it holds the session.
     if (peer.connected) {
         val name = peer.peerName
-        MacCard(name, action = { TextButton(onClick = { peer.disconnect() }) { Text(tr("Disconnect"), color = pal.bad, fontSize = 14.sp) } }) {
+        MacCard(name, action = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (core.host != null && !core.focusPeer) TextButton(onClick = { core.selectPeerView(true) }) { Text(tr("View"), color = pal.accent, fontSize = 14.sp) }
+                TextButton(onClick = { peer.disconnect() }) { Text(tr("Disconnect"), color = pal.bad, fontSize = 14.sp) }
+            }
+        }) {
             MacRow(tr("Connected"), listOfNotNull(peer.peerModel.ifEmpty { null }, if (peer.role == "host") tr("Incoming connection") else tr("Outgoing connection")).joinToString(" · "), true)
             peer.busyLine?.let { MacRow(it, "") }
-            MacRow(tr("Pages"), tr("Overview, Screen, Files and other pages now apply to {name}. Pages it doesn’t support are hidden while connected.", "name" to name))
+            MacRow(tr("Pages"), if (core.host != null) tr("Connected alongside {pc}. Tap {name} or {pc} at the top to switch views without disconnecting.", "pc" to core.host!!.name, "name" to name) else tr("Overview, Screen, Files and other pages now apply to {name}. Pages it doesn’t support are hidden while connected.", "name" to name))
         }
     }
 

@@ -170,9 +170,9 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     About("About", Ico.about, grad(0xFF64D2FF, 0xFF0A84FF), "bottom"),
 }
 
-// Another phone holds the session (Peer.kt; one at a time, so no computer): the pages are that
-// phone's, and only those both phones can do (its caps in peer.info), as a computer's pages adapt to a phone.
-private fun peerMode(core: Core) = core.host == null && core.peer.connected
+// Viewing the connected Android peer (either only the peer is connected, or both laptop + peer are
+// connected and the user picked the peer in the switcher).
+private fun peerMode(core: Core) = core.peer.connected && (core.host == null || core.focusPeer)
 private fun peerShown(core: Core, t: Tab): Boolean {
     val p = core.peer
     val mine = p.myCaps()
@@ -199,8 +199,8 @@ private fun ordered(core: Core): List<Tab> =
 // The bottom bar, four pages and More: Overview first while connected, Connection second; before that Connection first.
 // Arranged: the first pages shown, as many as chosen.
 private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store)?.let { s -> ordered(core).filter { it.group != "bottom" && shown(core, it) }.take(s.bar) } ?: when {
-    core.host != null -> listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
     peerMode(core) -> listOf(Tab.Overview, Tab.Connection, Tab.Remote, Tab.Screen, Tab.Files).filter { peerShown(core, it) }.take(4)
+    core.host != null -> listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
     else -> listOf(Tab.Connection, Tab.Screen, Tab.Files, Tab.Clipboard)
 }
 // Overview only while connected (elsewhere, Connection shows); with a phone, only what it can do.
@@ -420,10 +420,11 @@ private fun Identity(core: Core, v: Int, logo: Int) {
             Text("TwinDesk", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = pal.text)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val h = core.host
-                val ph = core.peer.takeIf { h == null && it.connected }
+                val ph = core.peer.takeIf { it.connected }
                 Dot(when { h != null || ph != null -> pal.good; core.link.pair != null || core.link.state == "connecting" -> pal.warn; else -> pal.faint }, 7)
                 Text(
                     when {
+                        h != null && ph != null -> "${h.name} + ${ph.peerName}"
                         h != null -> h.name + " · " + tr(core.net.via) + (core.link.rttMs?.let { " · $it ms" } ?: "")
                         ph != null -> ph.peerName + " · " + tr("Phone")
                         core.link.pair != null -> tr("Pairing…")
@@ -464,22 +465,28 @@ private fun Devices(core: Core, v: Int, open: () -> Unit) {
     val link = core.link
     val peer = core.peer
     val host = core.host
-    val phone = peer.connected && host == null
-    class Dev(val id: String, val name: String, val isPhone: Boolean, val connected: Boolean, val sub: String, val go: () -> Unit)
+    val phone = peer.connected
+    val viewingPeer = peerMode(core)
+    class Dev(val id: String, val name: String, val isPhone: Boolean, val connected: Boolean, val selected: Boolean, val sub: String, val go: () -> Unit)
     val list = mutableListOf<Dev>()
-    if (host != null) list += Dev(host.id, host.name, false, true, tr(core.net.via) + (link.rttMs?.let { " · $it ms" } ?: ""), open)
-    if (phone) list += Dev(peer.peerId, peer.peerName, true, true, tr("Phone · Connected"), open)
+    if (host != null) list += Dev(host.id, host.name, false, true, !viewingPeer, tr(core.net.via) + (link.rttMs?.let { " · $it ms" } ?: "")) {
+        core.selectPeerView(false)
+        open()
+    }
+    if (phone) list += Dev(peer.peerId, peer.peerName, true, true, viewingPeer, tr("Phone · Connected")) {
+        core.selectPeerView(true)
+        open()
+    }
     for (h in core.hosts()) {
         if (h.id == host?.id || !core.isNear(h.id)) continue
         val connecting = link.state == "connecting" && link.host?.id == h.id
-        list += Dev(h.id, h.name, false, false, if (connecting) tr("Connecting…") else tr("Nearby · Tap to connect")) {
-            if (peer.connected) peer.disconnect()
+        list += Dev(h.id, h.name, false, false, false, if (connecting) tr("Connecting…") else tr("Nearby · Tap to connect")) {
             if (host != null) core.switchTo(h) else core.connect(h)
         }
     }
     if (peer.on) for (f in peer.nearby()) {
         if (!peer.isPaired(f.id) || (phone && f.id == peer.peerId)) continue
-        list += Dev(f.id, f.name, true, false, if (peer.waitingFor == f.id) tr("Requesting connection…") else tr("Nearby · Tap to connect")) { peer.connect(f) }
+        list += Dev(f.id, f.name, true, false, false, if (peer.waitingFor == f.id) tr("Requesting connection…") else tr("Nearby · Tap to connect")) { peer.connect(f) }
     }
     if (list.isEmpty()) return
     Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -487,8 +494,8 @@ private fun Devices(core: Core, v: Int, open: () -> Unit) {
             val shape = RoundedCornerShape(12.dp)
             Row(
                 Modifier.fillMaxWidth().clip(shape)
-                    .background(if (d.connected) pal.accentSoft else pal.card)
-                    .border(1.dp, if (d.connected) pal.accent.copy(alpha = 0.7f) else pal.line, shape)
+                    .background(if (d.selected) pal.accentSoft else pal.card)
+                    .border(1.dp, if (d.selected) pal.accent.copy(alpha = 0.7f) else if (d.connected) pal.good.copy(alpha = 0.45f) else pal.line, shape)
                     .clickable(onClick = d.go).padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -508,7 +515,38 @@ private fun Devices(core: Core, v: Int, open: () -> Unit) {
 @Composable
 private fun TopIdentity(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp)) { Identity(core, v, 36) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Identity(core, v, 36)
+        val h = core.host
+        if (h != null && core.peer.connected) {
+            val viewingPeer = peerMode(core)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val shape = RoundedCornerShape(50)
+                Row(
+                    Modifier.weight(1f).clip(shape)
+                        .background(if (!viewingPeer) pal.accentSoft else pal.card)
+                        .border(1.dp, if (!viewingPeer) pal.accent else pal.line, shape)
+                        .clickable { core.selectPeerView(false) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) {
+                    Dot(pal.good, 6)
+                    Text(h.name, color = if (!viewingPeer) pal.accent else pal.text, fontSize = 13.sp, fontWeight = if (!viewingPeer) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                }
+                Row(
+                    Modifier.weight(1f).clip(shape)
+                        .background(if (viewingPeer) pal.accentSoft else pal.card)
+                        .border(1.dp, if (viewingPeer) pal.accent else pal.line, shape)
+                        .clickable { core.selectPeerView(true) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) {
+                    Dot(pal.good, 6)
+                    Text(core.peer.peerName, color = if (viewingPeer) pal.accent else pal.text, fontSize = 13.sp, fontWeight = if (viewingPeer) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -715,7 +753,7 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
         val hosts = core.hosts()
         // The computer's QR code (Connection there): an extra way, next to these.
         val act = LocalContext.current
-        if (core.peer.connected) MacRow(tr("Connected to {name}", "name" to core.peer.peerName), tr("Connecting to a computer ends the session with {name}", "name" to core.peer.peerName), true)
+        if (core.peer.connected) MacRow(tr("Connected to {name}", "name" to core.peer.peerName), tr("Stays connected alongside your computer"), true)
         MacRow(tr("Scan a QR code"), tr("On your computer, open Connection › Pair a phone with a QR code"), !core.peer.connected) { Secondary(tr("Scan")) { scanQr(act) } }
         var first = false
         for (h in hosts) {
@@ -2219,7 +2257,7 @@ private fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
 private fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, link: Link, accent: Color) {
     @Suppress("UNUSED_EXPRESSION") v
     // Another phone holds the session: this phone, the link, that phone.
-    val ph = core.peer.takeIf { host == null && it.connected }
+    val ph = core.peer.takeIf { peerMode(core) }
     val returning = core.returning.takeIf { ph == null }
 
         Row(

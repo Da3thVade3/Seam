@@ -411,8 +411,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         Log.i("TwinDesk", "peer: session with $peerName as $role")
         message = ""
         send(msg("peer.info", "model" to android.os.Build.MODEL, "os" to Proto.OS, "caps" to JSONArray(myCaps().toList())))
-        // One session: the computer's ends (Core.connect and Core.onWelcome end ours the other way).
-        if (core.link.connected || core.link.state == "connecting") { Log.i("TwinDesk", "peer: ending the computer's session for $peerName"); core.disconnect() }
+        // Keep any computer session alive alongside this phone/tablet session so all 3 devices stay connected!
         core.changed()
     }
 
@@ -421,6 +420,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         role = ""
         key = ""
         peerCaps = null
+        core.focusPeer = false
         val waiting = calls.values.toList()
         calls.clear()
         main.post { for (cb in waiting) runCatching { cb(JSONObject().put("error", tr("Disconnected"))) } }

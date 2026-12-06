@@ -104,6 +104,7 @@ const CUSTOM_FEATURES = [
       'windows/mesh/phones.js',
       'android/app/src/main/java/com/twindesk/android/Core.kt',
       'android/app/src/main/java/com/twindesk/android/Peer.kt',
+      'android/app/src/main/java/com/twindesk/android/PeerUi.kt',
       'android/app/src/gms/java/com/twindesk/android/QrScan.kt',
     ],
   },

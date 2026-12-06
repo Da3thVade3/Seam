@@ -868,9 +868,9 @@ private fun ConnectionDoctorDetails(core: Core, version: Int) {
 private fun ComputerCard(core: Core, name: String) {
     @Suppress("UNUSED_VARIABLE") val v = core.version.collectAsState().value // redraw on Core changes (Compose skips it otherwise: same core); read here, so it subscribes
     val c = core.dev.computer ?: return
-    // Which TwinDesk the computer runs (its dev.state's app; none: older than 2.5): red when older than this one.
+    // Which TwinDesk the computer runs (its dev.state's app; none: older than 2.5): warn only on an older major/minor series.
     val theirs = c.optJSONObject("app")?.optString("v").orEmpty()
-    val older = theirs.isEmpty() || Updates.compare(theirs, BuildConfig.VERSION_NAME) < 0
+    val older = theirs.isEmpty() || (!Updates.sameMinor(theirs, BuildConfig.VERSION_NAME) && Updates.compare(theirs, BuildConfig.VERSION_NAME) < 0)
     if (older) Note(if (theirs.isEmpty()) tr("{name} has an older version of TwinDesk. Update it to use all features.", "name" to name)
         else tr("{name} has TwinDesk {theirs} and this phone has {version}. Update TwinDesk on {name} to use all features.", "name" to name, "theirs" to theirs, "version" to BuildConfig.VERSION_NAME), "warn")
     val can = c.optJSONObject("can") ?: return

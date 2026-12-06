@@ -250,6 +250,14 @@ class Updates(private val core: Core) {
             return x.pre.compareTo(y.pre)
         }
 
+        // Same major.minor series (e.g. 3.3.3 vs 3.3.3.2): small patch/fork revisions stay compatible.
+        fun sameMinor(a: String, b: String): Boolean {
+            val x = parse(a) ?: return false
+            val y = parse(b) ?: return false
+            return x.nums.getOrElse(0) { 0 } == y.nums.getOrElse(0) { 0 } &&
+                x.nums.getOrElse(1) { 0 } == y.nums.getOrElse(1) { 0 }
+        }
+
         // TwinDesk-2.0.0-full.apk for the full build; the other .apk (TwinDesk-2.0.0.apk) for the standard one.
         private fun pickApk(assets: org.json.JSONArray?, full: Boolean): Apk? {
             if (assets == null) return null

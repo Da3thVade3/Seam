@@ -149,13 +149,14 @@
       else pic.style.removeProperty('--phone-wall');
     },
 
-    // Which TwinDesk it runs (dev.state's app: shared/appinfo.js), red when older than this one.
+    // Which TwinDesk it runs (dev.state's app: shared/appinfo.js), red only when meaningfully older.
     version(ctl) {
       const ac = ctl && ctl.appCheck;
       if (!ac) return null;
       const dd = UI.el('dd', { text: ac.version || t('Older') });
-      dd.classList.toggle('dv-old', ac.older);
-      dd.title = ac.older ? t('Older than this one. Update it there: some features need the same version on both') : '';
+      const warn = ac.warn !== undefined ? ac.warn : ac.older;
+      dd.classList.toggle('dv-old', !!warn);
+      dd.title = warn ? t('Older than this one. Update it there: some features need the same version on both') : '';
       return dd;
     },
 

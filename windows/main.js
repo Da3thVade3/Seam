@@ -14,7 +14,7 @@ const { lanType } = require('../shared/lantype.js'); // Wi-Fi or Ethernet for Ov
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell, globalShortcut, systemPreferences } = require('electron');
 const Look = require('../shared/look.js');
 const { Updates } = require('../shared/updates.js');
-const { aboutInfo } = require('../shared/about.js');
+const { aboutInfo, appVersion } = require('../shared/about.js');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 const os = require('os');
@@ -317,7 +317,7 @@ function start() {
   clip = new Clip(link, () => settings.clipboard, pushState, { popup: (kind, text) => hud && hud.show(kind, text), peerName });
   devctl = new DevCtl({
     watching: () => !!(mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized()), // Overview may show the other side's controls (shared/devctl.js Looking)
-    link, local: new DevLocal(), version: app.getVersion(), peerName, adb: () => {
+    link, local: new DevLocal(), version: appVersion(app), peerName, adb: () => {
     const br = phone && phone.bridge;
     return br && br.state === 'ready' && br.serial ? { adb: br.adb, serial: br.serial } : null;
   } });
@@ -515,7 +515,7 @@ function start() {
   // New releases on GitHub: a notification once per version, the tray item and About › Updates.
   // TwinDesk Portable (portable.js): a new version is downloaded by the browser, never installed by itself.
   updates = new Updates({
-    current: app.getVersion(), platform: 'win', store: Store.STORE, ...(require('./portable').ON ? { selfUpdate: null, prefer: 'portable' } : {}), getSettings: () => settings, getLanguage: () => i18n.locale, save: saveSettings, onChange: pushState,
+    current: appVersion(app), platform: 'win', store: Store.STORE, ...(require('./portable').ON ? { selfUpdate: null, prefer: 'portable' } : {}), getSettings: () => settings, getLanguage: () => i18n.locale, save: saveSettings, onChange: pushState,
     onShowModal: showUpdateWindow,
     isBusy: () => !!(link && link.current), // Install automatically waits for no session
     notify: (title, body, onClick) => {
@@ -1489,7 +1489,7 @@ function buildState() {
     proximityLockSupported: proximityLock?.supported === true,
     engines: enginesView(),
     encoder: require('./encoder').view(), // General › Advanced › Hardware encoder
-    version: app.getVersion(),
+    version: appVersion(app),
     about: about || (about = aboutInfo(app)), // About page: this app and this computer
     updates: updates ? updates.view : null,
     localApi: localApi ? localApi.view() : null,

@@ -194,10 +194,10 @@ class DevCtl extends EventEmitter {
   }
 
   // Once a session (and once per device and version while the app runs): 'outdated' {name, version,
-  // missing, phone} when the other side is older than this one.
+  // missing, phone} when the other side is meaningfully older (major/minor or missing features).
   _checkApp() {
     const a = this.app;
-    if (!a || !a.older) return;
+    if (!a || !a.warn) return;
     const cur = this.link.current || {};
     const k = (cur.deviceId || cur.name || '') + '|' + a.version;
     if (this.told.has(k)) return;

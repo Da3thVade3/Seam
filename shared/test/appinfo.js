@@ -18,13 +18,16 @@ assert.deepStrictEqual(A.clean({ v: 'nope' }), { v: '', f: null });
 
 const all = ['lane', 'fastFiles', 'h265', 'chats'];
 // An app from before the check says nothing: older, no features listed (we can't tell which).
-assert.deepStrictEqual(A.check('2.5.0', null, { features: all }), { version: '', older: true, newer: false, missing: [] });
+assert.deepStrictEqual(A.check('2.5.0', null, { features: all }), { version: '', older: true, newer: false, missing: [], warn: true });
 // Same version, all features.
-assert.deepStrictEqual(A.check('2.5.0', { v: '2.5.0', f: all }, { features: all }), { version: '2.5.0', older: false, newer: false, missing: [] });
+assert.deepStrictEqual(A.check('2.5.0', { v: '2.5.0', f: all }, { features: all }), { version: '2.5.0', older: false, newer: false, missing: [], warn: false });
+// Same major.minor series (patch or 4th-digit fork revision): compatible, no noisy warning.
+assert.strictEqual(A.compare('3.3.3.2', '3.3.3') > 0, true);
+assert.strictEqual(A.check('3.3.3.2', { v: '3.3.3', f: all }, { phone: true, features: all }).warn, false);
 // Older, without H.265.
 assert.deepStrictEqual(A.check('2.6.0', { v: '2.5.0', f: ['lane', 'fastFiles', 'chats'] }, { features: all }).missing, ['h265']);
 // A phone: the version only.
-assert.deepStrictEqual(A.check('2.5.0', { v: '2.4.0', f: null }, { phone: true, features: all }), { version: '2.4.0', older: true, newer: false, missing: [] });
+assert.deepStrictEqual(A.check('2.5.0', { v: '2.4.0', f: null }, { phone: true, features: all }), { version: '2.4.0', older: true, newer: false, missing: [], warn: true });
 assert.strictEqual(A.check('2.5.0-beta.1', { v: '2.5.0', f: all }, { features: all }).newer, true);
 
 process.env.TWINDESK_NO_H265 = '1';

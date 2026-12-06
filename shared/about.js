@@ -45,6 +45,18 @@ function gb(bytes) {
   return Math.round(bytes / (1024 ** 3)) + ' GB';
 }
 
+// Supports 4-digit fork revisions (e.g. "3.3.3.2") via package.json's displayVersion while keeping
+// package.json's version strict 3-part SemVer ("3.3.3") for electron-builder.
+function appVersion(app) {
+  for (const rel of ['../windows/package.json', '../package.json']) {
+    try {
+      const p = require(rel);
+      if (p && typeof p.displayVersion === 'string' && p.displayVersion) return p.displayVersion;
+    } catch (_) {}
+  }
+  return app && typeof app.getVersion === 'function' ? app.getVersion() : '';
+}
+
 function aboutInfo(app) {
   const cpus = os.cpus() || [];
   const v = process.versions;
@@ -52,7 +64,7 @@ function aboutInfo(app) {
     app: {
       name: NAME[process.platform] || 'TwinDesk',
       thanks: THANKS[process.platform] || '',
-      version: app.getVersion(),
+      version: appVersion(app),
       electron: v.electron || '',
       chrome: v.chrome || '',
       node: v.node || '',
@@ -70,4 +82,4 @@ function aboutInfo(app) {
   };
 }
 
-module.exports = { aboutInfo, LINKS };
+module.exports = { aboutInfo, appVersion, LINKS };

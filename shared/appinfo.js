@@ -19,15 +19,15 @@ function mine() {
   return Object.keys(FEATURES).filter((k) => k !== 'h265' || !process.env.TWINDESK_NO_H265);
 }
 
-// 2.5.0-beta.1 < 2.5.0 < 2.5.1. Anything unparsable sorts first.
+// 2.5.0-beta.1 < 2.5.0 < 2.5.0.1 < 2.5.1. Anything unparsable sorts first.
 function parse(v) {
-  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(String(v || ''));
-  return m ? { n: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] || '' } : null;
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/.exec(String(v || ''));
+  return m ? { n: [Number(m[1]), Number(m[2]), Number(m[3]), m[4] ? Number(m[4]) : 0], pre: m[5] || '' } : null;
 }
 function compare(a, b) {
   const x = parse(a), y = parse(b);
   if (!x || !y) return !x && !y ? 0 : !x ? -1 : 1;
-  for (let i = 0; i < 3; i++) if (x.n[i] !== y.n[i]) return x.n[i] < y.n[i] ? -1 : 1;
+  for (let i = 0; i < 4; i++) if (x.n[i] !== y.n[i]) return x.n[i] < y.n[i] ? -1 : 1;
   if (x.pre === y.pre) return 0;
   if (!x.pre || !y.pre) return x.pre ? -1 : 1; // a pre-release is before its release
   const p = x.pre.split('.'), q = y.pre.split('.');
@@ -42,6 +42,12 @@ function compare(a, b) {
   return 0;
 }
 
+// Same major.minor series (e.g. 3.3.3 and 3.3.3.2 or 3.3.2): patch/fork revisions don't break features.
+function sameMinor(a, b) {
+  const x = parse(a), y = parse(b);
+  return !!x && !!y && x.n[0] === y.n[0] && x.n[1] === y.n[1];
+}
+
 // The `app` field another side sent, kept to known sizes (null: it sent none).
 function clean(a) {
   if (!a || typeof a !== 'object') return null;
@@ -53,12 +59,15 @@ function clean(a) {
 // The other side against this one. remote: clean()'s result or null. phone: a phone has its own
 // features, so only the version counts.
 //   version: theirs ('' unknown: an app from before this check), older/newer than ours,
-//   missing: our feature ids they lack (none listed for an unknown one: we can't tell which).
+//   missing: our feature ids they lack (none listed for an unknown one: we can't tell which),
+//   warn: true only when an older major/minor release or missing features actually warrant nagging.
 function check(ours, remote, { phone = false, features = mine() } = {}) {
   const v = remote ? remote.v : '';
   const c = v ? compare(v, ours) : -1;
   const missing = phone || !remote || !remote.f ? [] : features.filter((k) => !remote.f.includes(k));
-  return { version: v, older: c < 0, newer: c > 0, missing };
+  const older = c < 0;
+  const warn = !v || missing.length > 0 || (older && !sameMinor(v, ours));
+  return { version: v, older, newer: c > 0, missing, warn };
 }
 
-module.exports = { FEATURES, mine, parse, compare, clean, check };
+module.exports = { FEATURES, mine, parse, compare, sameMinor, clean, check };

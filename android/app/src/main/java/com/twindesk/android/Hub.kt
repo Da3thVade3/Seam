@@ -36,6 +36,7 @@ import java.util.concurrent.Executors
 class Hub(core: Core) : Feature(core) {
     // What the computer has on (hub.policy). Nothing until a computer that knows these says so.
     @Volatile var peer = false; private set
+    @Volatile var standby = false; private set
     @Volatile var callsOn = false; private set
     @Volatile var messagesOn = false; private set
     @Volatile var mediaOn = false; private set
@@ -71,6 +72,7 @@ class Hub(core: Core) : Feature(core) {
     // A new session, or none: all off until the computer says (hub.policy).
     private fun reset() {
         peer = false
+        standby = false
         callsOn = false; messagesOn = false; mediaOn = false; filesOn = false; btAudio = false; backupOn = false
         btAddress = ""
         lastState = ""
@@ -85,6 +87,7 @@ class Hub(core: Core) : Feature(core) {
         when (t) {
             Proto.T.HUB_POLICY -> {
                 peer = true
+                standby = m.optBoolean("standby")
                 callsOn = m.optBoolean("calls")
                 messagesOn = m.optBoolean("messages")
                 mediaOn = m.optBoolean("media")
@@ -169,6 +172,7 @@ class Hub(core: Core) : Feature(core) {
     // The person switched one here: the computer follows (it keeps the setting).
     fun set(what: String, on: Boolean) {
         when (what) { "calls" -> callsOn = on; "messages" -> messagesOn = on; "media" -> mediaOn = on; "files" -> filesOn = on; else -> return }
+        if (on) standby = false
         apply()
         core.send(msg(Proto.T.HUB_SET, "what" to what, "on" to on))
         sendState()

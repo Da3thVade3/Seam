@@ -247,8 +247,22 @@ UI.tab({
     const chosen = new Set();
     let anchor = ''; // the id last chosen or let go: Shift-click does the same to every tile from it (#319)
     const thumbs = new Map(); // id -> data: URL ('' asked)
+    const fullCache = new Map(); // id -> full-res data: URL (last 24 viewed/prefetched photos for instant drag-out)
+    const fullAsked = new Set(); // ids currently being prefetched
     const tiles = new Map(); // id -> tile element
     let viewing = null;
+    const canDragOut = typeof UI.api.dragPhoto === 'function';
+    function rememberFull(id, data) {
+      if (!id || !data) return;
+      fullCache.delete(id);
+      fullCache.set(id, data);
+      if (fullCache.size > 24) fullCache.delete(fullCache.keys().next().value);
+    }
+    function prefetchFull(it) {
+      if (!canDragOut || !it || it.video || fullCache.has(it.id) || fullAsked.has(it.id) || UI.onBle(UI.state)) return;
+      fullAsked.add(it.id);
+      UI.hubAsk({ t: 'media.view', id: it.id });
+    }
 
     function tile(it) {
       const img = el('img', { alt: '', draggable: false });
@@ -257,6 +271,24 @@ UI.tab({
         it.video ? el('span', { class: 'hub-dur', text: it.dur ? UI.duration(it.dur / 1000) : tr('Video') }) : null,
         el('span', { class: 'hub-check' })]);
       t.dataset.id = it.id;
+      if (it.video) t.dataset.video = '1';
+      if (canDragOut && !it.video) {
+        t.draggable = !selecting;
+        let hoverTimer = 0;
+        t.addEventListener('mouseenter', () => {
+          if (selecting || fullCache.has(it.id)) return;
+          hoverTimer = setTimeout(() => prefetchFull(it), 250);
+        });
+        t.addEventListener('mouseleave', () => clearTimeout(hoverTimer));
+        t.addEventListener('pointerdown', (e) => { if (e.button === 0 && !selecting) prefetchFull(it); });
+        t.addEventListener('dragstart', (e) => {
+          if (selecting) { e.preventDefault(); return; }
+          const data = fullCache.get(it.id) || thumbs.get(it.id);
+          if (!data) { e.preventDefault(); return; }
+          e.preventDefault();
+          UI.api.dragPhoto({ data, name: it.name });
+        });
+      }
       t.onclick = (e) => {
         if (!selecting) return view(it);
         const on = !chosen.has(it.id);
@@ -283,7 +315,10 @@ UI.tab({
       saveBtn.hidden = !selecting;
       saveBtn.disabled = !chosen.size;
       saveBtn.textContent = chosen.size ? tr('Save {count} to {me}', { count: chosen.size, me: UI.fill('{me}') }) : tr('Save');
-      for (const [id, t] of tiles) t.classList.toggle('chosen', chosen.has(id));
+      for (const [id, t] of tiles) {
+        t.classList.toggle('chosen', chosen.has(id));
+        if (canDragOut) t.draggable = !selecting && !t.dataset.video;
+      }
       status.textContent = items.length ? tr(kind === 'videos' ? '{count} videos' : kind === 'photos' ? '{count} photos' : kind === 'screenshots' ? '{count} screenshots' : '{count} items', { count: `${items.length}${more ? '+' : ''}` }) : '';
     }
 
@@ -368,6 +403,8 @@ UI.tab({
         if (t) { seen.unobserve(t); t.remove(); }
         tiles.delete(id);
         thumbs.delete(id);
+        fullCache.delete(id);
+        fullAsked.delete(id);
         visible.delete(id);
         chosen.delete(id);
       }
@@ -386,10 +423,16 @@ UI.tab({
       bigData = '';
       paintBig();
       if (!it) return;
-      if (thumbs.get(it.id)) bigImg.src = thumbs.get(it.id); else bigImg.removeAttribute('src');
+      const cached = !it.video ? fullCache.get(it.id) : '';
+      if (cached) {
+        bigImg.src = cached;
+        bigData = cached;
+        paintBig();
+      } else if (thumbs.get(it.id)) bigImg.src = thumbs.get(it.id);
+      else bigImg.removeAttribute('src');
       bigName.textContent = it.name;
       bigSub.textContent = [new Date(it.at).toLocaleString(), it.w && it.h ? `${it.w} × ${it.h}` : '', UI.bytes(it.size || 0), it.album].filter(Boolean).join(', ');
-      if (!UI.onBle(UI.state)) UI.hubAsk({ t: 'media.view', id: it.id });
+      if (!cached && !UI.onBle(UI.state)) UI.hubAsk({ t: 'media.view', id: it.id });
       const i = items.indexOf(it);
       prev.disabled = i <= 0;
       next.disabled = i < 0 || i >= items.length - 1;
@@ -403,6 +446,7 @@ UI.tab({
       bigOpen.disabled = bigOpenWith.disabled = !bigData;
       bigShare.hidden = !photo || !(UI.state && UI.state.hub && UI.state.hub.shareSheet);
       bigCopy.disabled = bigShare.disabled = !bigData;
+      bigImg.draggable = !!(canDragOut && photo && zoom === 1 && (bigData || thumbs.get(viewing.id)));
     }
 
     function step(d) {
@@ -419,6 +463,7 @@ UI.tab({
     const paintZoom = () => {
       bigImg.style.transform = zoom === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${zoom})`;
       bigImg.classList.toggle('zoomed', zoom > 1);
+      bigImg.draggable = !!(canDragOut && viewing && !viewing.video && zoom === 1 && (bigData || thumbs.get(viewing.id)));
     };
     // Zoom to z keeping the point (cx, cy) of the stage (default its centre) where it is.
     function zoomTo(z, cx, cy) {
@@ -446,6 +491,13 @@ UI.tab({
     }, { passive: false });
     bigImg.addEventListener('dblclick', (e) => zoomTo(zoom > 1 ? 1 : 2.5, e.clientX, e.clientY));
     bigImg.draggable = false;
+    bigImg.addEventListener('dragstart', (e) => {
+      if (!canDragOut || zoom > 1 || !viewing || viewing.video) { e.preventDefault(); return; }
+      const data = bigData || fullCache.get(viewing.id) || thumbs.get(viewing.id);
+      if (!data) { e.preventDefault(); return; }
+      e.preventDefault();
+      UI.api.dragPhoto({ data, name: viewing.name });
+    });
     bigImg.addEventListener('pointerdown', (e) => {
       if (zoom === 1 || e.button !== 0) return;
       e.preventDefault();
@@ -537,6 +589,8 @@ UI.tab({
       if (albums.length) UI.hubAsk({ t: 'media.albums' }); // their counts
     });
     UI.hubOn('media.view', (m) => {
+      if (m && m.id) fullAsked.delete(m.id);
+      if (m && m.id && m.data) rememberFull(m.id, m.data);
       if (!viewing || viewing.id !== m.id || !m.data) return;
       bigImg.src = m.data;
       bigData = m.data;
@@ -555,6 +609,8 @@ UI.tab({
       album = '';
       albums = [];
       covers.clear();
+      fullCache.clear();
+      fullAsked.clear();
       paintAlbums();
       if (!page.hidden && UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state)) { loaded = true; reset(); UI.hubAsk({ t: 'media.albums' }); }
     });

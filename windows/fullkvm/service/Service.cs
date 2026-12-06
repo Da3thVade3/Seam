@@ -911,13 +911,20 @@ namespace TwinDesk.FullKvm
         [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr p);
 
         // Whether that session is locked (WTSSessionInfoEx's SessionFlags: WTS_SESSIONSTATE_LOCK = 0).
+        // On 64-bit Windows, WTSINFOEXW has 4 bytes of alignment padding between Level (offset 0) and
+        // WTSINFOEX_LEVEL1_W (offset 8, because the union contains 64-bit LARGE_INTEGER fields):
+        // SessionId=8, SessionState=12 (WTSActive=0), SessionFlags=16 (LOCK=0, UNLOCK=1).
         public static bool SessionLocked(uint session)
         {
             if (session == 0xFFFFFFFF) return false;
             IntPtr buf;
             int bytes;
             if (!WTSQuerySessionInformation(IntPtr.Zero, session, 25 /* WTSSessionInfoEx */, out buf, out bytes)) return false;
-            try { return bytes >= 16 && Marshal.ReadInt32(buf, 0) == 1 && Marshal.ReadInt32(buf, 12) == 0; }
+            try
+            {
+                int flagsOff = IntPtr.Size == 8 ? 16 : 12;
+                return bytes >= flagsOff + 4 && Marshal.ReadInt32(buf, 0) == 1 && Marshal.ReadInt32(buf, flagsOff) == 0;
+            }
             finally { WTSFreeMemory(buf); }
         }
 

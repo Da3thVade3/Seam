@@ -304,6 +304,25 @@ class PhoneHub extends EventEmitter {
     return true;
   }
 
+  // Photos: drag the picture directly into another app as a real OS file (Electron startDrag).
+  dragImage(webContents, data, name) {
+    const img = photoImage(data);
+    if (!webContents || !img) return false;
+    const file = this.tempPhoto(data, name);
+    if (!file) return false;
+    const sz = img.getSize();
+    const icon = sz.width > 96 || sz.height > 96
+      ? img.resize(sz.width >= sz.height ? { width: 96 } : { height: 96 })
+      : img;
+    try {
+      webContents.startDrag({ file, icon });
+      return true;
+    } catch (e) {
+      console.warn('[hub] drag picture:', e.message);
+      return false;
+    }
+  }
+
   // The picture as a file in the temp folder's TwinDesk Photos (emptied of ones over an hour old).
   tempPhoto(data, name) {
     const fs = require('fs');
@@ -316,8 +335,10 @@ class PhoneHub extends EventEmitter {
         try { if (Date.now() - fs.statSync(p).mtimeMs > 3600000) fs.rmSync(p, { force: true }); } catch (_) { /* in use */ }
       }
       const base = (fileName(name) || 'Photo').replace(/\.[^.]*$/, '').replace(/[\\:*?"<>|]/g, '_').slice(0, 120) || 'Photo';
-      const file = path.join(dir, base + '.jpg');
-      fs.writeFileSync(file, Buffer.from(String(data).slice(String(data).indexOf(',') + 1), 'base64'));
+      const raw = String(data);
+      const ext = /^data:image\/png;/.test(raw) ? '.png' : /^data:image\/webp;/.test(raw) ? '.webp' : '.jpg';
+      const file = path.join(dir, base + ext);
+      fs.writeFileSync(file, Buffer.from(raw.slice(raw.indexOf(',') + 1), 'base64'));
       return file;
     } catch (e) {
       console.warn('[hub] photo file:', e.message);

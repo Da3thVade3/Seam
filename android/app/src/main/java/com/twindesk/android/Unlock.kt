@@ -126,7 +126,11 @@ class Unlock(core: Core) : Feature(core) {
                 // The key the computer knows is gone here (a new fingerprint): say so once.
                 if (s.set && !hasKey(s.key)) note = tr("Add this phone again on {name}: its key is gone (a new fingerprint?)", "name" to shown(host))
                 if (host == hostId && on && s.on && s.set && s.locked && was?.locked != true && !MainActivity.shown) notifyLocked()
-                if (host == hostId && !s.locked) dismiss()
+                if (host == hostId && !s.locked) {
+                    if (pending?.enroll == false && pending?.host == host) { pending = null; cancel?.cancel() }
+                    wantOnOpen = false
+                    dismiss()
+                }
                 core.changed()
             }
             ASK -> {
@@ -351,11 +355,17 @@ class Unlock(core: Core) : Feature(core) {
     }
 
     private fun notifyLocked() = runCatching {
+        val open = android.app.PendingIntent.getActivity(
+            core.ctx, NOTE_ID,
+            android.content.Intent(core.ctx, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("unlock_prompt", true),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         channel().notify(NOTE_ID, Notification.Builder(core.ctx, CH).setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(tr("{name} is locked", "name" to shown(hostId)))
             .setContentText(tr("Tap to unlock it with your fingerprint"))
-            .setContentIntent(Notify.openApp(core.ctx)).setAutoCancel(true).build())
-        wantOnOpen = true
+            .setContentIntent(open).setAutoCancel(true).build())
     }
 
     private fun notifyAsk() = runCatching {
@@ -368,8 +378,12 @@ class Unlock(core: Core) : Feature(core) {
 
     private fun dismiss() { runCatching { core.ctx.getSystemService(NotificationManager::class.java).cancel(NOTE_ID) } }
 
-    // TwinDesk opened from "is locked": the Unlock asks at once.
+    // TwinDesk opened specifically from the "is locked" notification: ask to unlock once.
     @Volatile var wantOnOpen = false
+    fun openedFromNotification() {
+        wantOnOpen = true
+        opened()
+    }
     fun opened() {
         if (wantOnOpen && state?.locked == true && pending == null) want()
         wantOnOpen = false

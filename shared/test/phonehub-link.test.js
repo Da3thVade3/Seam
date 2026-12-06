@@ -49,9 +49,10 @@ phones.come('A');
 assert.strictEqual(link.id, 'A');
 assert.deepStrictEqual(life, ['client A']);
 
-// B comes, A stays active: only A is heard; sends go to A.
+// B comes, A stays active: only A is heard; sends go to A; B still receives standby hub.policy.
 phones.come('B');
 assert.strictEqual(link.id, 'A');
+assert.ok(phones.sent.some(([id, m]) => id === 'B' && m.t === T.HUB_POLICY && m.standby === true && m.media === false), 'standby phone still receives hub.policy');
 phones.say('B', { t: T.CALL_STATE });
 phones.say('A', { t: T.CALL_STATE });
 assert.deepStrictEqual(heard, ['A'], 'only its phone is heard');
@@ -79,11 +80,12 @@ assert.ok(bye && bye[1].calls === false && bye[1].messages === false, 'A was tol
 // B, its phone, leaves: closed, then A (still there, now active) takes it; B isn't picked while it goes.
 phones.activeId = 'B';
 phones.on('closed', () => { phones.activeId = 'A'; });
+const beforeGo = phones.sent.length;
 phones.go('B');
 setImmediate(() => {
   assert.strictEqual(link.id, 'A');
   assert.deepStrictEqual(life.slice(-2), ['closed B', 'client A']);
-  assert.ok(!phones.sent.some(([id, m]) => id === 'B' && m.t === T.HUB_POLICY && m.calls === false), 'a phone that left isn’t sent a goodbye');
+  assert.ok(!phones.sent.slice(beforeGo).some(([id, m]) => id === 'B' && m.t === T.HUB_POLICY && m.calls === false), 'a phone that left isn’t sent a goodbye');
 
   console.log('phonehub-link: ok');
 });

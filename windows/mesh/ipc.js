@@ -32,6 +32,11 @@ function setupIpc(ctx) {
   }, () => ctx.onLook && ctx.onLook()));
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
   handle('hub', (r) => ctx.phoneHub().act(r));
+  ipcMain.on('dragPhoto', (e, r) => {
+    if (!r || typeof r !== 'object') return;
+    const h = ctx.phoneHub();
+    if (h && h.dragImage) h.dragImage(e.sender, r.data, r.name);
+  });
 
   // via: one of its routes (Found nearby lists each network it is on), else the best one.
   const pairWith = (d, via) => {

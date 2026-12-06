@@ -31,7 +31,14 @@ class HubLink extends EventEmitter {
     this.wired = new Set();
     phones.on('client', (ctx) => {
       if (isPhone(ctx) && ctx.deviceId === this.id) { this.last = ctx; this.emit('client', ctx); } // its phone again (a new session)
-      else this.refresh();
+      else {
+        this.refresh();
+        // Still send hub.policy (standby) to non-active phones so they know this computer supports
+        // Phone Hub and don't show a false "Update TwinDesk on <pc> to use Photos." warning.
+        if (isPhone(ctx) && ctx.deviceId !== this.id) {
+          this.sendTo(ctx.deviceId, { t: T.HUB_POLICY, calls: false, messages: false, media: false, files: false, bt: false, standby: true });
+        }
+      }
     });
     phones.on('closed', (ctx) => {
       if (!ctx || ctx.deviceId !== this.id) return this.refresh(); // another phone: nothing here changes
@@ -69,7 +76,7 @@ class HubLink extends EventEmitter {
     this.last = next ? this.current : null;
     if (was) {
       this.log(`[phone] Calls, Messages and Photos leave ${was.name || was.deviceId} for ${next ? this.last.name || next : 'no phone'}`);
-      this.sendTo(was.deviceId, { t: T.HUB_POLICY, calls: false, messages: false, media: false, files: false, bt: false }); // it stops sending them here
+      this.sendTo(was.deviceId, { t: T.HUB_POLICY, calls: false, messages: false, media: false, files: false, bt: false, standby: true }); // it stops sending them here
       this.emit('closed', was);
     }
     if (next) this.emit('client', this.last);

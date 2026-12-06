@@ -76,6 +76,18 @@ const CUSTOM_FEATURES = [
     name: 'Login & UAC + Phone unlock visibility fix',
     files: [
       'shared/ui-fullkvm.js',
+      'windows/fullkvm/service/Service.cs',
+      'android/app/src/main/java/com/twindesk/android/Unlock.kt',
+    ],
+  },
+  {
+    id: 'photos-hub-drag',
+    name: 'Multi-phone Hub policy handshake & native Photos drag-out',
+    files: [
+      'shared/phonehub-link.js',
+      'shared/phonehub.js',
+      'shared/ui-media.js',
+      'android/app/src/main/java/com/twindesk/android/Hub.kt',
     ],
   },
   {

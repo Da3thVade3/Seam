@@ -100,6 +100,10 @@ class MainActivity : ComponentActivity() {
         setContent { Theme { App(Core.get(this), resumed.value) } }
         openTab.value = intent?.getStringExtra("tab")
         if (intent?.getBooleanExtra("update", false) == true) Core.get(this).updates.installNow() // the update notification
+        if (intent?.getBooleanExtra("unlock_prompt", false) == true) {
+            intent.removeExtra("unlock_prompt")
+            Core.get(this).unlock.openedFromNotification()
+        }
     }
 
     // A notification opened a page (the computer's media: Media).
@@ -108,6 +112,10 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         intent.getStringExtra("tab")?.let { openTab.value = it }
         if (intent.getBooleanExtra("update", false)) Core.get(this).updates.installNow()
+        if (intent.getBooleanExtra("unlock_prompt", false)) {
+            intent.removeExtra("unlock_prompt")
+            Core.get(this).unlock.openedFromNotification()
+        }
     }
 
     override fun onResume() {
@@ -1028,6 +1036,7 @@ private fun HubHead(core: Core, v: Int, what: String, title: String, desc: Strin
     when {
         perm == "none" && what == "files" -> Note(tr("File access requires Android 11 or later. You can still mount this phone on {name} using ADB.", "name" to name), "warn")
         perm == "none" -> Note(tr("{title} requires the full version of TwinDesk, as Android restricts downloaded apps from reading messages. Once wireless debugging is set up, install it from the Phone page on {name}. Your settings and pairings are kept.", "title" to title, "name" to name), "warn")
+        !on && hub.standby -> Note(tr("Another phone is currently active on {name}. Turn {title} on here or select this phone on {name} to switch.", "name" to name, "title" to title))
         !on -> Note(tr("Off. Turn it on on this phone or on {name}.", "name" to name))
         perm == "ask" -> {
             Note(

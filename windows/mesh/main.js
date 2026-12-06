@@ -1050,8 +1050,18 @@ let phoneLink = null; // phone-link.js, the phone's session (startPhone)
 let callwin = null;
 function setupHub(pl) {
   phoneLink = pl;
-  const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files || settings.hub.shareServe || settings.hub.tether || settings.hub.phoneNet || !!(settings.drive.folders || []).length; // shared folders: the phone's are served
-  pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && anyOn() && loadHub());
+  // Always load PhoneHub when any phone connects so every connected phone receives hub.policy
+  // immediately (preventing false "Update TwinDesk on <pc> to use Photos." warnings).
+  pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !phoneHub && loadHub());
+  // If a standby phone toggles a Phone Hub feature ON from the phone, switch active Hub to it.
+  pl.on(`t:${P.T.HUB_SET}`, (m, ctx) => {
+    if (!ctx || !P.isPhoneOs(ctx.os) || !m || m.on !== true) return;
+    if (!phoneHub) loadHub();
+    if (phoneHub && !phoneHub.call && ctx.deviceId !== hub.selectedId) {
+      hub.select(ctx.deviceId);
+      phoneHub.act({ do: 'set', what: m.what, on: true });
+    }
+  });
   // The phone shares a folder: loaded for it (its listener comes with it, so this one passes it on).
   pl.on(`t:${P.T.SHARE_OFFER}`, (m, ctx) => ctx && P.isPhoneOs(ctx.os) && !phoneHub && loadHub().share && phoneHub.share.onOffer(m));
   pl.on(`t:${P.T.SHARE_SET}`, (m, ctx) => ctx && P.isPhoneOs(ctx.os) && !phoneHub && loadHub().share && phoneHub.share.act('serve', { on: !!m.serve }));
@@ -1121,6 +1131,10 @@ function loadHub() {
   phoneHub.on('call', () => hubLink.refresh()); // a call that ended lets it go to the active phone
   hub.on('change', () => hubLink.refresh()); // a phone selected
   if (hubLink.current) phoneHub.started();
+  // Also inform any other already-connected phones that this computer supports Phone Hub (standby).
+  for (const c of phoneLink.all()) {
+    if (c.deviceId !== hubLink.id) hub.bus.send(c.deviceId, { t: P.T.HUB_POLICY, calls: false, messages: false, media: false, files: false, bt: false, standby: true });
+  }
   return phoneHub;
 }
 

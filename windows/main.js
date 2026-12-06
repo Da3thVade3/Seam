@@ -1532,8 +1532,8 @@ function phoneCtl() {
 // port, and a nonce that pairs with Allow only, as the USB cable does; a new one every 10 minutes.
 // Nearby and the code stay as they were.
 let qrPair = null;
-function qrPairView() {
-  if (!qrPair || Date.now() > qrPair.until) qrPair = { nonce: crypto.randomBytes(8).toString('hex'), until: Date.now() + 10 * 60000 };
+function qrPairView(opts) {
+  if ((opts && opts.fresh) || !qrPair || Date.now() > qrPair.until) qrPair = { nonce: crypto.randomBytes(8).toString('hex'), until: Date.now() + 10 * 60000 };
   const port = hostServer && hostServer.port;
   const addrs = ownAddresses().filter((a) => isIPv4(a)).slice(0, 4);
   if (!port || !addrs.length) return { url: '', why: !addrs.length ? 'No network' : 'Starting…' };

@@ -42,7 +42,13 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val serve = BleServe(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName).put("os", Proto.OS) }, ::changed, ::onServeOpen)
     init {
         link.bleRx = { maxOf(ble.lastDown, serve.lastRx) }
-        discovery.onHost = { returnTick() }
+        discovery.onHost = { d ->
+            if (!link.connected && returnHost()?.id == d.id && d.rc) {
+                returnFailures = 0
+                returnAfter = 0L
+            }
+            returnTick()
+        }
     }
 
     // An unpaired computer asked us to pair (shown until acted on).
@@ -148,11 +154,38 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 MainActivity.shown
         }
         // The screen came on or the phone was unlocked: look at the session now (a dead one is found
-        // within seconds instead of at the next quiet ping).
+        // within seconds instead of at the next quiet ping) and immediately retry durable return.
         runCatching {
             ctx.registerReceiver(object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: Context, i: android.content.Intent) { link.wake() }
+                override fun onReceive(c: Context, i: android.content.Intent) {
+                    link.wake()
+                    if (!link.connected && returnHost() != null) {
+                        returnFailures = 0
+                        returnAfter = 0L
+                        bg.execute { runCatching { returnTick() } }
+                    }
+                }
             }, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_SCREEN_ON); addAction(android.content.Intent.ACTION_USER_PRESENT) })
+        }
+        // Wi-Fi came back (returned home, woke from Doze, switched networks): re-announce and reconnect immediately.
+        runCatching {
+            val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+            val req = android.net.NetworkRequest.Builder()
+                .addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                .build()
+            cm?.registerNetworkCallback(req, object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    bg.execute {
+                        runCatching { discovery.beacon(); discovery.probe() }
+                        link.wake()
+                        if (!link.connected && returnHost() != null) {
+                            returnFailures = 0
+                            returnAfter = 0L
+                            runCatching { returnTick() }
+                        }
+                    }
+                }
+            })
         }
     }
 
@@ -395,16 +428,43 @@ class Core private constructor(val ctx: Context) : Link.Events {
     fun connectQr(id: String, addrs: List<String>, port: Int, nonce: String, name: String): Boolean {
         if (id.isBlank() || port !in 1..65535) return false
         val answers = { a: String, p: Int ->
-            runCatching { java.net.Socket().use { s -> s.connect(java.net.InetSocketAddress(a, p), 800) }; true }.getOrDefault(false)
+            runCatching { java.net.Socket().use { s -> s.connect(java.net.InetSocketAddress(a, p), 2500) }; true }.getOrDefault(false)
+        }
+        // Probe all candidate LAN addresses in parallel so virtual adapters or waking Wi-Fi don't stall QR pairing.
+        fun firstReachable(list: List<String>, p: Int): String? {
+            if (list.isEmpty()) return null
+            if (list.size == 1) return if (answers(list[0], p)) list[0] else null
+            val found = java.util.concurrent.atomic.AtomicReference<String?>(null)
+            val latch = java.util.concurrent.CountDownLatch(list.size)
+            val pool = Executors.newFixedThreadPool(list.size.coerceAtMost(4))
+            try {
+                for (a in list) {
+                    pool.execute {
+                        try {
+                            if (found.get() == null && answers(a, p)) {
+                                if (found.compareAndSet(null, a)) {
+                                    while (latch.count > 0) latch.countDown()
+                                }
+                            }
+                        } finally {
+                            latch.countDown()
+                        }
+                    }
+                }
+                latch.await(2600, TimeUnit.MILLISECONDS)
+            } finally {
+                pool.shutdownNow()
+            }
+            return found.get()
         }
         store.hosts().find { it.id == id }?.let { h ->
             val use = if (discovery.found[h.id] != null || answers(h.address, h.port)) h
-                else addrs.firstOrNull { answers(it, port) }?.let { h.copy(address = it, port = port) } ?: return false
+                else firstReachable(addrs, port)?.let { h.copy(address = it, port = port) } ?: return false
             Log.i("TwinDesk", "QR: connecting to ${h.name}")
             connect(use)
             return true
         }
-        val address = addrs.firstOrNull { answers(it, port) } ?: return false
+        val address = firstReachable(addrs, port) ?: return false
         stopReturn()
         resumeUntil = 0
         Log.i("TwinDesk", "QR: pairing with ${name.ifEmpty { id }} at $address")

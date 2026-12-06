@@ -255,7 +255,7 @@ function start() {
   require('../../shared/tailnet.js').use(() => !(settings && settings.net && settings.net.tailscale === false)); // General › Tailscale (#161)
   i18n = I18n.create(I18n.resolveLanguage(settings.ui.language, app.getLocale()));
 
-  discovery = new Discovery(device);
+  discovery = new Discovery({ ...device, rc: true }); // durable phone auto-reconnect in multi-device mode too
   discovery.on('change', pushState);
   discovery.on('invite', () => { pushState(); showMain(); }); // a Mac wants to connect: Pair is focused
   discovery.start();
@@ -1589,8 +1589,8 @@ function loadBtAudio() {
 // Connection › Pair a phone with a QR code (shared/ui-qrpair.js): this computer's id, name, addresses
 // and port, and a nonce that pairs with Allow only, as the USB cable does; a new one every 10 minutes.
 let qrPair = null;
-function qrPairView() {
-  if (!qrPair || Date.now() > qrPair.until) qrPair = { nonce: crypto.randomBytes(8).toString('hex'), until: Date.now() + 10 * 60000 };
+function qrPairView(opts) {
+  if ((opts && opts.fresh) || !qrPair || Date.now() > qrPair.until) qrPair = { nonce: crypto.randomBytes(8).toString('hex'), until: Date.now() + 10 * 60000 };
   const port = hostServer && hostServer.port;
   const addrs = ownAddresses().filter((a) => isIPv4(a)).slice(0, 4);
   if (!port || !addrs.length) return { url: '', why: !addrs.length ? 'No network' : 'Starting…' };

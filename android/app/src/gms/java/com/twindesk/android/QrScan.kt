@@ -10,10 +10,16 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 object QrScan {
     fun start(ctx: Context, onCode: (String) -> Unit, onFail: () -> Unit): Boolean {
-        val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        val opts = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
         GmsBarcodeScanning.getClient(ctx, opts).startScan()
             .addOnSuccessListener { b -> onCode(b.rawValue.orEmpty()) }
-            .addOnFailureListener { onFail() }
+            .addOnFailureListener { e ->
+                android.util.Log.w("TwinDesk", "QrScan failed: ${e.message}")
+                onFail()
+            }
         return true
     }
 }

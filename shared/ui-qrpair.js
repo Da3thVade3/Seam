@@ -13,8 +13,12 @@ UI.qrPairCard = () => {
   let open = false;
   let url = '';
   let until = 0;
+  let wasPairing = false;
+  let lastAddr = '';
   const showBtn = UI.button(t('Show QR Code'), () => { open = !open; refresh(); }, 'small');
-  const row = UI.row(t('Pair a phone with a QR code'), t('Scan it with the phone’s camera, or with Scan QR code in TwinDesk on the phone'), [showBtn]);
+  const newBtn = UI.button(t('New code'), () => { url = ''; refresh(true); }, 'small');
+  newBtn.hidden = true;
+  const row = UI.row(t('Pair a phone with a QR code'), t('Scan it with the phone’s camera, or with Scan QR code in TwinDesk on the phone'), [newBtn, showBtn]);
   const img = el('div', { class: 'qr-img', attrs: { role: 'img', 'aria-label': t('Pairing QR code') } });
   const note = el('div', { class: 'hint', attrs: { 'data-literal': '' } });
   const box = el('div', { class: 'qr-box' }, [img, el('div', { class: 'qr-text' }, [
@@ -25,11 +29,12 @@ UI.qrPairCard = () => {
   box.hidden = true;
   const card = UI.card('', [row, box]);
 
-  async function refresh() {
+  async function refresh(fresh = false) {
     showBtn.textContent = open ? t('Hide') : t('Show QR Code');
+    newBtn.hidden = !open;
     box.hidden = !open;
     if (!open) return;
-    const v = await api.qrPair();
+    const v = await api.qrPair(fresh ? { fresh: true } : undefined);
     if (!v || !v.url) {
       img.replaceChildren();
       note.textContent = t((v && v.why) || 'Not ready yet');
@@ -42,7 +47,8 @@ UI.qrPairCard = () => {
       img.replaceChildren(c);
     }
     until = v.until || 0;
-    note.textContent = t('A new code comes every 10 minutes. Only someone who sees this screen can use it.');
+    const ipHint = lastAddr ? ` (${lastAddr})` : '';
+    note.textContent = t('A new code comes every 10 minutes. Only someone who sees this screen can use it.') + ipHint;
   }
   // A code that ran out is drawn again while it's shown.
   setInterval(() => { if (open && until && Date.now() > until) refresh(); }, 15000);
@@ -50,9 +56,21 @@ UI.qrPairCard = () => {
   return {
     el: card,
     update(s) {
-      // Hidden while a phone is connected (nothing to pair); Nearby's own rows stay either way.
-      card.hidden = !!(s.phone && s.phone.connected);
-      if (card.hidden && open) { open = false; refresh(); }
+      // Keep QR pairing always available (even when a phone/tablet is already connected, so you
+      // can pair a second device without disconnecting the first).
+      card.hidden = false;
+      const addr = (s && Array.isArray(s.addresses) && s.addresses[0]) || '';
+      if (addr !== lastAddr) {
+        lastAddr = addr;
+        if (open) refresh();
+      }
+      // After a pairing finishes (consumeQr invalidated the old nonce), automatically draw a fresh code.
+      const nowPairing = !!(s && s.pairing);
+      if (wasPairing && !nowPairing && open) {
+        url = '';
+        refresh();
+      }
+      wasPairing = nowPairing;
     },
   };
 };

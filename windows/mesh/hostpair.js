@@ -23,8 +23,10 @@ class Pairing extends EventEmitter {
     this.paired = this.store.read('paired.json', []);
     this.pending = null; // {ctx, id, name, commit, nm, nw, code, confirmed, allowed, timer}
     this.fails = new PairFails(); // failed pairings per address: a lockout after too many (#136)
+    this.blockedReclaim = new Set(); // devices explicitly disconnected (BYE / Disconnect / Forget)
     server.on('preauth', (ctx, msg) => this._onMessage(ctx, msg));
     server.on('closed', (ctx) => this._onClosed(ctx));
+    server.on('noreclaim', (id) => { if (id) this.blockedReclaim.add(id); });
   }
 
   list() {
@@ -145,6 +147,7 @@ class Pairing extends EventEmitter {
     const now = Date.now();
     this.paired = this.paired.filter((x) => x.id !== p.id);
     this.paired.push({ id: p.id, name: p.name, os: p.os, tokenHash: P.sha256Hex(token), pairedAt: now, lastSeen: now });
+    this.blockedReclaim.delete(p.id);
     this._save();
     this.fails.clear(p.ctx.address);
     this.server.send(p.ctx, { t: P.T.PAIR_OK, token, macId: this.id.id, macName: this.id.name, os: P.OS.WIN });
@@ -182,6 +185,11 @@ class Pairing extends EventEmitter {
     if (!e || !(P.tokenMatches(msg.token, e.tokenHash) || (e.oldHashes || []).some((h) => P.tokenMatches(msg.token, h)))) {
       return this.server.fail(ctx, P.E.BAD_TOKEN, 'Not paired with this computer');
     }
+    const isReclaim = msg.rc === 1;
+    if (isReclaim && this.blockedReclaim.has(e.id)) {
+      return this.server.fail(ctx, P.E.RELEASED, 'Disconnected');
+    }
+    if (!isReclaim) this.blockedReclaim.delete(e.id);
     if (typeof msg.name === 'string' && msg.name && msg.name !== e.name) e.name = msg.name.slice(0, 64);
     if (Object.values(P.OS).includes(msg.os)) e.os = msg.os;
     e.lastSeen = Date.now();
@@ -191,7 +199,7 @@ class Pairing extends EventEmitter {
     ctx.fxWanted = msg.fx === 1; // fast files (shared/meshfx.js): the bytes over HTTPS, a token of this session
     ctx.mesh = !!msg.mesh; // the device speaks the mesh (docs/mesh.md): it gets the roster
     this.server.authenticate(ctx, { deviceId: e.id, name: e.name, os: e.os || P.OS.WIN }, {
-      t: P.T.WELCOME, v: P.PROTOCOL_VERSION, macId: this.id.id, macName: this.id.name, os: P.OS.WIN, mesh: 1,
+      t: P.T.WELCOME, v: P.PROTOCOL_VERSION, macId: this.id.id, macName: this.id.name, os: P.OS.WIN, mesh: 1, rc: 1,
       tail: require('../../shared/tailnet.js').mine(), // its Tailscale addresses, for reconnecting away from this network (#161)
       lan: require('../../shared/lanaddrs.js').mine(), lanPort: this.server.port, // its LAN addresses: a phone on Bluetooth moves to the Wi-Fi without discovery (#287)
     });

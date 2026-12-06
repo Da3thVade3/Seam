@@ -27,8 +27,12 @@ class PhoneSet extends EventEmitter {
     this.all = []; // every stack, the first one made before any phone is there
     this.connecting = null; // {id, name, timer}
     this.message = '';
+    this.released = new Set(); // phones explicitly disconnected by the user (don't auto-invite back)
+    this.autoInvitedAt = new Map(); // id -> ms, throttle proactive LAN auto-invites
     // Before the stacks are made: the stack of a phone must be bound before its own listeners hear 'client'.
     link.on('client', (ctx) => this._client(ctx));
+    if (raw && raw.on) raw.on('noreclaim', (id) => { if (id) this.released.add(id); });
+    if (discovery && discovery.on) discovery.on('change', () => this._autoInvite());
     this.first = this._create();
   }
 
@@ -44,12 +48,30 @@ class PhoneSet extends EventEmitter {
 
   // A phone said hello: it gets its stack (the first phone takes the one that was waiting).
   _client(ctx) {
-    if (!isPhone(ctx) || this.byId.has(ctx.deviceId)) return this._doneConnecting('');
+    if (!isPhone(ctx)) return this._doneConnecting('');
+    this.released.delete(ctx.deviceId);
+    if (this.byId.has(ctx.deviceId)) return this._doneConnecting('');
     const unit = this.first.link.id === null ? this.first : this._create();
     unit.link.bind(ctx.deviceId);
     unit.id = ctx.deviceId;
     this.byId.set(ctx.deviceId, unit);
     this._doneConnecting('');
+  }
+
+  // Proactively invite paired phones back whenever they reappear on Wi-Fi, unless the user
+  // explicitly clicked Disconnect on that phone. Keeps phone + tablet connected automatically!
+  _autoInvite() {
+    if (!this.discovery || !this.pairing || typeof this.discovery.invite !== 'function') return;
+    const pairedIds = new Set(this.pairing.list().filter((p) => P.isPhoneOs(p.os)).map((p) => p.id));
+    if (!pairedIds.size) return;
+    const now = Date.now();
+    for (const d of this.discovery.list()) {
+      if (!P.isPhoneOs(d.os) || !pairedIds.has(d.id) || !d.address || String(d.address).startsWith('ble:')) continue;
+      if (this.released.has(d.id) || this.drives(d.id)) continue;
+      if (now - (this.autoInvitedAt.get(d.id) || 0) < 15000) continue;
+      this.autoInvitedAt.set(d.id, now);
+      this.discovery.invite(d.address);
+    }
   }
 
   unit(id) {
@@ -131,6 +153,7 @@ class PhoneSet extends EventEmitter {
   // The tile was clicked: ask that phone to connect. Its hello takes the session from the computer.
   connect(id) {
     id = String(id);
+    this.released.delete(id);
     const here = this.byId.get(id);
     if (here && here.link.current) return;
     if (this.wired && this.wired.connect(id)) {

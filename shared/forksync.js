@@ -93,6 +93,20 @@ const CUSTOM_FEATURES = [
       'android/app/src/main/java/com/twindesk/android/Updates.kt',
     ],
   },
+  {
+    id: 'connectivity-reliability',
+    name: 'Always-on QR pairing, Mesh durable auto-reconnect & Android-to-Android discovery',
+    files: [
+      'shared/ui-qrpair.js',
+      'windows/mesh/main.js',
+      'windows/mesh/server.js',
+      'windows/mesh/hostpair.js',
+      'windows/mesh/phones.js',
+      'android/app/src/main/java/com/twindesk/android/Core.kt',
+      'android/app/src/main/java/com/twindesk/android/Peer.kt',
+      'android/app/src/gms/java/com/twindesk/android/QrScan.kt',
+    ],
+  },
 ];
 
 const CORE_TESTS = [

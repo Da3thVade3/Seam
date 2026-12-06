@@ -27,6 +27,7 @@ const { WebSocketServer } = require('ws');
 const P = require('../../shared/protocol.js');
 const Quiet = require('../../shared/quiet.js'); // idle sessions stop pinging every second (#143)
 const { LanePool } = require('../../shared/inputlane.js');
+const { unauthRoute } = require('../../shared/reclaim.js');
 
 const ICE_OFFERS = new Set([P.T.RTC_OFFER, P.T.AUDIO_OFFER]);
 const isLoopback = (a) => a === '127.0.0.1' || a === '::1';
@@ -219,8 +220,11 @@ class Server extends EventEmitter {
     }
 
     if (!ctx.authed) {
-      if (msg.t === P.T.HELLO && typeof msg.resume === 'string') return this._resume(ctx, msg);
-      if (msg.t === P.T.HELLO || msg.t.startsWith('pair.')) return this.emit('preauth', ctx, msg);
+      // rc:1 is a durable reclaim (shared/reclaim.js): checked before resume so a sleeping phone
+      // comes back cleanly on its own in Multi-device mode without requiring manual reconnect.
+      const route = unauthRoute(msg, { reclaim: true });
+      if (route === 'resume') return this._resume(ctx, msg);
+      if (route === 'reclaim' || route === 'preauth') return this.emit('preauth', ctx, msg);
       return this.fail(ctx, P.E.BAD_MESSAGE, `"${msg.t}" is not allowed before welcome`);
     }
     if (ws && Quiet.seen(ws, msg)) return; // `idle {on}`: the other end's side of a quiet link
@@ -228,6 +232,7 @@ class Server extends EventEmitter {
     if (msg.t === P.T.PING) return this.send(ctx, { t: P.T.PONG, ts: msg.ts });
     if (msg.t === P.T.BYE) { // Disconnect there: nothing to wait for
       ctx.released = true;
+      this.noReclaim(ctx.deviceId);
       if (ctx.alt) { // the whole session goes, its fallback path too
         const alt = ctx.alt;
         ctx.alt = null;
@@ -377,11 +382,17 @@ class Server extends EventEmitter {
     this.emit('phoneFree');
   }
 
+  // Explicit Disconnect / Forget / bye: refuse automatic reclaim until the user reconnects.
+  noReclaim(id) {
+    if (typeof id === 'string' && id) this.emit('noreclaim', id);
+  }
+
   // Disconnect a client on purpose (a phone or a computer): it doesn't resume or reconnect by itself,
   // and the other side may connect at once. Default: the primary client.
   release(ctx = this.current) {
     if (ctx) {
       ctx.released = true;
+      this.noReclaim(ctx.deviceId);
       this.fail(ctx, P.E.RELEASED, 'The PC disconnected');
       setTimeout(() => ctx.ws.terminate(), 1000); // an older app never answers the close
     }
@@ -392,6 +403,7 @@ class Server extends EventEmitter {
   releasePhone(ctx = this.current) {
     if (ctx && P.isPhoneOs(ctx.os)) {
       ctx.released = true;
+      this.noReclaim(ctx.deviceId);
       this.fail(ctx, P.E.RELEASED, 'The PC disconnected the phone');
       setTimeout(() => ctx.ws.terminate(), 1000); // an older phone app never answers the close
     }
@@ -400,6 +412,7 @@ class Server extends EventEmitter {
 
   // Close every socket that belongs to a device id (used by Forget).
   closeDevice(deviceId, code, message) {
+    this.noReclaim(deviceId);
     this.emit('forget', deviceId);
     for (const ctx of this.sockets) if (ctx.deviceId === deviceId) this.fail(ctx, code, message);
   }

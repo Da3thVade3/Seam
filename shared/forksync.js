@@ -432,7 +432,7 @@ async function applyLocal({ repo: preferred, installDir } = {}) {
     "$ErrorActionPreference = 'Stop'",
     "$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
     "if (-not $isAdmin) { Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList \"-NoProfile -ExecutionPolicy Bypass -File `\"$PSCommandPath`\"\"; exit 0 }",
-    "Get-Process -Name 'TwinDesk' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+    `Get-Process -Name '${path.basename(exePath, '.exe').replace(/'/g, "''")}' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue`,
     "Start-Sleep -Milliseconds 800",
     `$src = '${repo.replace(/'/g, "''")}'`,
     `$dst = '${appRoot.replace(/'/g, "''")}'`,
@@ -448,7 +448,7 @@ async function applyLocal({ repo: preferred, installDir } = {}) {
     "  }",
     "}",
     "$srcPkg = Join-Path $src 'windows\\package.json'; $dstPkg = Join-Path $dst 'package.json'",
-    "if ((Test-Path $srcPkg) -and (Test-Path $dstPkg)) { $v = (Get-Content $srcPkg -Raw | ConvertFrom-Json).version; $p = Get-Content $dstPkg -Raw | ConvertFrom-Json; if ($v -and $p.version -ne $v) { $p.version = $v; $p | ConvertTo-Json -Depth 10 | Set-Content $dstPkg -Encoding UTF8 } }",
+    "if ((Test-Path $srcPkg) -and (Test-Path $dstPkg)) { $sp = Get-Content $srcPkg -Raw | ConvertFrom-Json; $p = Get-Content $dstPkg -Raw | ConvertFrom-Json; if ($sp.version) { $p.version = $sp.version }; if ($sp.displayVersion) { $p | Add-Member -NotePropertyName displayVersion -NotePropertyValue $sp.displayVersion -Force }; $p | ConvertTo-Json -Depth 10 | Set-Content $dstPkg -Encoding UTF8 }",
     `Start-Process -FilePath 'explorer.exe' -ArgumentList '${exePath.replace(/'/g, "''")}'`,
   ].join('\r\n');
   fs.writeFileSync(scriptPath, ps, 'utf8');

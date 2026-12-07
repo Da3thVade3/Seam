@@ -23,6 +23,7 @@ class SoundSet {
     this.meshHub = { get selectedId() { return hub.selectedId; }, get consent() { return hub.consent || null; }, setAudioSticky() {} };
     hub.on('peerAdded', (id) => this._ensure(id));
     hub.on('peerRemoved', () => this.apply()); // the graph without it: another edge may send now
+    if (hub.consent && typeof hub.consent.on === 'function') hub.consent.on('change', () => this.apply());
     // settings.audio is the selected device's pair: a new selection changes every edge's switches. Only
     // then (apply() tells each device our policy, so not on every change of the hub).
     this.selectedId = hub.selectedId;

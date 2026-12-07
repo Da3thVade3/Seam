@@ -59,6 +59,8 @@ import kotlinx.coroutines.delay
 class ViewerActivity : ComponentActivity() {
     private var host: WebHost? = null
     private var started by mutableStateOf(false)
+    private var inPip by mutableStateOf(false)
+    private var closing = false
     private var attached = false
     private var viewport: Pair<Int, Int>? = null
     private val resize = Runnable { updateViewport() }
@@ -83,7 +85,10 @@ class ViewerActivity : ComponentActivity() {
                 core.screen.videoMetrics(it, data.optInt("generation"), data.optInt("session"), data.optInt("w"), data.optInt("h"),
                     data.optInt("fps", -1), data.optInt("kbps", -1), data.optLong("dropped", -1))
             }
-            if (ev == "playing" && data != null) core.screen.playing(data.optInt("w"), data.optInt("h"))
+            if (ev == "playing" && data != null) {
+                core.screen.playing(data.optInt("w"), data.optInt("h"))
+                updatePipParams()
+            }
         }
         host = h
         h.view.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
@@ -93,17 +98,93 @@ class ViewerActivity : ComponentActivity() {
             }
         }
         val rail = MirrorRail(this).headless() // Auto-rotate and Screenshot, in the bar below
-        setContent { Theme { Viewer(core, h, started, rail) { finish() } } }
+        setContent {
+            Theme {
+                Viewer(
+                    core = core,
+                    host = h,
+                    started = started,
+                    inPip = inPip,
+                    rail = rail,
+                    onPip = { enterPip(openSettings = true) },
+                    close = { closing = true; finish() },
+                )
+            }
+        }
     }
 
     override fun onStart() {
         super.onStart()
         started = true
+        closing = false
+        inPip = isInPictureInPictureMode
+        updatePipParams()
         host?.view?.post(resize)
     }
 
+    private fun buildPipParams(): android.app.PictureInPictureParams {
+        val sz = Core.get(this).screen.size
+        val aspect = if (sz != null && sz.first > 0 && sz.second > 0) {
+            val ratio = sz.first.toFloat() / sz.second.toFloat()
+            when {
+                ratio > 2.3f -> android.util.Rational(23, 10)
+                ratio < 0.44f -> android.util.Rational(10, 23)
+                else -> android.util.Rational(sz.first, sz.second)
+            }
+        } else android.util.Rational(16, 9)
+        return android.app.PictureInPictureParams.Builder()
+            .setAspectRatio(aspect)
+            .apply {
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    setAutoEnterEnabled(!closing && Core.get(this@ViewerActivity).screen.sharing)
+                }
+            }
+            .build()
+    }
+
+    private fun updatePipParams() {
+        runCatching { setPictureInPictureParams(buildPipParams()) }
+    }
+
+    private fun enterPip(openSettings: Boolean) {
+        if (isInPictureInPictureMode || closing) return
+        val ok = runCatching { enterPictureInPictureMode(buildPipParams()) }.getOrDefault(false)
+        if (ok && openSettings) {
+            window.decorView.postDelayed({
+                runCatching {
+                    startActivity(
+                        android.content.Intent(this, MainActivity::class.java)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                    )
+                }
+            }, 250)
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!closing && !isInPictureInPictureMode && Core.get(this).screen.viewing) {
+            enterPip(openSettings = false)
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        if (!isInPictureInPictureMode) {
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                hide(WindowInsetsCompat.Type.systemBars())
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+            host?.view?.post(resize)
+        }
+    }
+
     private fun updateViewport() {
-        if (!started) return
+        if (!started || isInPictureInPictureMode) return
         val h = host ?: return
         val w = h.view.width
         val hpx = h.view.height
@@ -116,6 +197,7 @@ class ViewerActivity : ComponentActivity() {
         viewport = next
         if (attached) core.screen.resize(h, next.first, next.second)
         else { attached = true; core.screen.attach(h, next.first, next.second) }
+        updatePipParams()
     }
 
     override fun onStop() {
@@ -136,7 +218,15 @@ class ViewerActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
-private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail, close: () -> Unit) {
+private fun Viewer(
+    core: Core,
+    host: WebHost,
+    started: Boolean,
+    inPip: Boolean,
+    rail: MirrorRail,
+    onPip: () -> Unit,
+    close: () -> Unit,
+) {
     val v by core.version.collectAsState()
     @Suppress("UNUSED_EXPRESSION") v
     var bar by remember { mutableStateOf(true) }
@@ -172,14 +262,16 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
         else if (seenOn && s.autoOpened && s.state != null) close()
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.displayCutout)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).then(if (inPip) Modifier else Modifier.windowInsetsPadding(WindowInsets.displayCutout))) {
         AndroidView(factory = { host.view.also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, modifier = Modifier.fillMaxSize())
-        // A small handle at the top: tap for the bar (the rest of the screen is the Mac's).
-        Box(
-            Modifier.align(Alignment.TopCenter).padding(top = 4.dp).width(72.dp).height(18.dp)
-                .clip(RoundedCornerShape(9.dp)).background(Color(0x55FFFFFF)).clickable { bar = !bar },
-        )
-        AnimatedVisibility(bar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp)) {
+        // A small handle at the top: tap for the bar (hidden in PiP so the floating window is pure video).
+        if (!inPip) {
+            Box(
+                Modifier.align(Alignment.TopCenter).padding(top = 4.dp).width(72.dp).height(18.dp)
+                    .clip(RoundedCornerShape(9.dp)).background(Color(0x55FFFFFF)).clickable { bar = !bar },
+            )
+        }
+        AnimatedVisibility(bar && !inPip, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xE6202124)).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -217,6 +309,10 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
                     val penLock = core.store.flag("screen.penLock", false)
                     if (penLock) FilledTonalButton(onClick = { s.setOpt("screen.penLock", false); bar = true }) { Text(tr("Pen only")) }
                     else TextButton(onClick = { s.setOpt("screen.penLock", true); bar = true }) { Text(tr("Pen only"), color = Color.White) }
+                    val soundIn = core.sync.get("audio", "in")
+                    if (soundIn) FilledTonalButton(onClick = { core.sync.set("audio", "in", false); bar = true }) { Text(tr("Sound")) }
+                    else TextButton(onClick = { core.sync.set("audio", "in", true); bar = true }) { Text(tr("Sound"), color = Color.White) }
+                    TextButton(onClick = { bar = false; onPip() }) { Text(tr("PiP"), color = Color.White) }
                     TextButton(onClick = { rail.screenshot(); bar = true }) { Text(tr("Screenshot"), color = Color.White) }
                     TextButton(onClick = { rail.toggleAuto(); autoRotate = rail.autoOn; bar = true }) {
                         Text(if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), color = Color.White)
@@ -263,7 +359,7 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
                 )
             }
         }
-        if (overview && sheetReady) {
+        if (overview && sheetReady && !inPip) {
             Box(Modifier.fillMaxSize().zIndex(2f)) {
                 DesktopOverview(
                     catalog = desks,

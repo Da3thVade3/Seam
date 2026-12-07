@@ -294,7 +294,17 @@ class PcScreen {
     }
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
     if (revision !== this.revision || !this._wanted()) return;
-    const src = sources.find((s) => s.display_id === String(d.id));
+    let src = sources.find((s) => s.display_id === String(d.id));
+    if (!src && sources.length) {
+      const all = displays.getAllDisplays();
+      const idx = all.findIndex((x) => x.id === d.id);
+      const primary = displays.getPrimaryDisplay();
+      if (idx >= 0 && sources.length === all.length) src = sources[idx];
+      else if (primary && d.id === primary.id) src = sources[0];
+      else if (sources.length === 1) src = sources[0];
+      else src = sources[sources.length - 1];
+      console.warn(`[pcscreen] display_id ${d.id} not in desktopCapturer [${sources.map((s) => `${s.id}(display_id=${s.display_id || ''})`).join(', ')}]; using fallback ${src.id}`);
+    }
     if (!src) {
       this.status.error = 'Windows didn’t offer that monitor for capture';
       return this._stopSend(true);

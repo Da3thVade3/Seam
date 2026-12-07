@@ -92,6 +92,7 @@ class PcScreen {
 
     this.sender.on('state', (session, s) => {
       if (!this.sending || session !== this.sending.session) return;
+      console.log(`[pcscreen] sender state session=${session} status=${s.status}${s.error ? ' error=' + s.error : ''}`);
       Object.assign(this.status, s);
       if (s.status === 'live') this.retries = 0;
       if (s.status === 'ended' || s.status === 'failed') {
@@ -251,7 +252,13 @@ class PcScreen {
     try {
       do {
         this.again = false;
-        await this._applyOnce();
+        try {
+          await this._applyOnce();
+        } catch (e) {
+          console.error('[pcscreen] apply failed:', e && e.stack ? e.stack : e);
+          this._stopSend(true);
+          Object.assign(this.status, { status: 'failed', error: 'Capturing: ' + (e && e.message ? e.message : String(e)) });
+        }
       } while (this.again);
     } finally {
       this.applying = false;
@@ -291,8 +298,19 @@ class PcScreen {
       return;
     }
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
-    const src = sources.find((s) => s.display_id === String(d.id));
+    let src = sources.find((s) => s.display_id === String(d.id));
+    if (!src && sources.length) {
+      const all = displays.getAllDisplays();
+      const idx = all.findIndex((x) => x.id === d.id);
+      const primary = displays.getPrimaryDisplay();
+      if (idx >= 0 && sources.length === all.length) src = sources[idx];
+      else if (primary && d.id === primary.id) src = sources[0];
+      else if (sources.length === 1) src = sources[0];
+      else src = sources[sources.length - 1];
+      console.warn(`[pcscreen] display_id ${d.id} not in desktopCapturer [${sources.map((s) => `${s.id}(display_id=${s.display_id || ''})`).join(', ')}]; using fallback ${src.id}`);
+    }
     if (!src) {
+      console.warn(`[pcscreen] desktopCapturer returned 0 screen sources for display ${d.id}`);
       this.status.error = 'Windows didn’t offer that monitor for capture';
       this._stopSend(true);
       if (this.retries < 6) {
@@ -306,6 +324,7 @@ class PcScreen {
     this._stopSend(true);
     const mbps = this.cfg.mbps; // Share screen › Quality, for phones too
     const native = NativeScreen.mode() !== 'chromium' ? { captureRect: rect, captureWidth: rect.width, captureHeight: rect.height } : {};
+    console.log(`[pcscreen] starting ${this.mode} display=${d.id} src=${src.id} ${rect.width}x${rect.height}->${width}x${height} @${fps}fps capture=${NativeScreen.mode()}`);
     const session = this.sender.start({ sourceId: src.id, ...native, detailSource: { width: rect.width, height: rect.height }, width, height, mbps, fps, steady, audio: this.cfg.sound, offer: { kind: 'screen', width, height } }); // its size: a viewer shapes its window to it (#255)
     this.sending = { session, displayId: d.id, rect, key, baseMbps: mbps, baseFps: fps };
     this.stats = null;

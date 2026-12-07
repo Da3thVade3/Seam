@@ -551,6 +551,7 @@ function start() {
   });
   consent.on('change', () => { // a device's pair: its policies (and its keys) again
     clip.applySettings(); notifs.applySettings(); sshd.apply(); terminal.apply();
+    if (sound) sound.apply();
     if (peerApps) peerApps.apply();
     if (pcApps) pcApps.apply();
     pushState();

@@ -63,7 +63,9 @@ class Sender extends EventEmitter {
       if (m.t === T.RTC2_OFFER || m.t === T.RTC2_ICE) this.link.send(this.windows.has(m.session) ? { ...m, win: 'send' } : m);
     });
     ipcMain.on('sender-state', (e, s) => {
-      if (this._fromWin(e) && s && this.live.has(s.session)) this.emit('state', s.session, { status: String(s.status || ''), error: String(s.error || '') });
+      if (!this._fromWin(e) || !s || !this.live.has(s.session)) return;
+      if (s.status === 'failed' || s.status === 'ended') console.warn(`[sender] session ${s.session} ${s.status}: ${s.error || ''}`);
+      this.emit('state', s.session, { status: String(s.status || ''), error: String(s.error || '') });
     });
     ipcMain.on('sender-stats', (e, s) => {
       if (!this._fromWin(e) || !s || !this.live.has(s.session)) return;
@@ -196,6 +198,7 @@ class Sender extends EventEmitter {
     });
     const failed = (error) => {
       if (this.win !== win) return;
+      console.warn('[sender] window failed:', error);
       this.win = null;
       this.ready = false;
       this.queue = [];

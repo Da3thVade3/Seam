@@ -118,7 +118,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     fun can(c: String): Boolean = c in (peerCaps ?: defaultCaps(peerOs))
     // What this phone offers the other: the same names in our peer.info.
     fun myCaps(): Set<String> = buildSet {
-        addAll(listOf("clip", "notifs", "files", "screen", "photos", "sound"))
+        addAll(listOf("clip", "notifs", "files", "screen", "photos", "sound", "remote", "dev"))
         if (core.hub.perm("messages") != "none") add("messages")
         if (core.hub.perm("files") != "none") add("fs")
     }
@@ -410,8 +410,13 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     private fun started() {
         Log.i("TwinDesk", "peer: session with $peerName as $role")
         message = ""
+        peerDev = null
+        lastPeerDevOut = ""
         send(msg("peer.info", "model" to android.os.Build.MODEL, "os" to Proto.OS, "caps" to JSONArray(myCaps().toList())))
+        core.dev.peerChanged()
+        sendDevState(core.dev.buildState())
         // Keep any computer session alive alongside this phone/tablet session so all 3 devices stay connected!
+        core.remote.peerChanged()
         core.changed()
     }
 
@@ -420,6 +425,9 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         role = ""
         key = ""
         peerCaps = null
+        peerDev = null
+        lastPeerDevOut = ""
+        peerRemoteRelease()
         core.focusPeer = false
         val waiting = calls.values.toList()
         calls.clear()
@@ -428,6 +436,8 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         outFiles.clear()
         PeerScreen.stopAll(this)
         hosting()
+        core.dev.peerChanged()
+        core.remote.peerChanged()
         core.changed()
     }
 
@@ -472,6 +482,152 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     private fun guests(): JSONObject = runCatching { JSONObject(store.prefsString(GUESTS, "{}")) }.getOrDefault(JSONObject())
 
     @Volatile var peerModel = ""; private set
+    @Volatile var peerDev: JSONObject? = null; private set
+    private var lastPeerDevOut = ""
+
+    fun sendDevState(m: JSONObject) {
+        if (!connected) return
+        val k = m.toString()
+        if (k == lastPeerDevOut) return
+        lastPeerDevOut = k
+        send(m)
+    }
+
+    fun peerDo(cmd: String, vararg fields: Pair<String, Any?>) {
+        if (!connected) return
+        send(msg(DevCtl.DO, "do" to cmd, *fields))
+        val cur = peerDev ?: return
+        if (cmd == "ring" || cmd == "ringStop") {
+            peerDev = JSONObject(cur.toString()).put("ringing", cmd == "ring")
+            core.remote.peerChanged()
+            core.changed()
+        }
+    }
+
+    // ---- incoming remote control from the other Android device (Phone ↔ Tablet) ----
+    private var peerX = -1f
+    private var peerY = -1f
+    private var peerDragging = false
+    private val peerMods = HashSet<String>()
+    private val hidePeerPointer = Runnable { core.pointer.hide() }
+
+    private fun peerMeta(): Int {
+        var m = 0
+        if ("ControlLeft" in peerMods || "ControlRight" in peerMods) m = m or android.view.KeyEvent.META_CTRL_ON or android.view.KeyEvent.META_CTRL_LEFT_ON
+        if ("ShiftLeft" in peerMods || "ShiftRight" in peerMods) m = m or android.view.KeyEvent.META_SHIFT_ON or android.view.KeyEvent.META_SHIFT_LEFT_ON
+        if ("AltLeft" in peerMods || "AltRight" in peerMods) m = m or android.view.KeyEvent.META_ALT_ON or android.view.KeyEvent.META_ALT_LEFT_ON
+        if ("MetaLeft" in peerMods || "MetaRight" in peerMods) m = m or android.view.KeyEvent.META_META_ON or android.view.KeyEvent.META_META_LEFT_ON
+        return m
+    }
+
+    private fun peerEnsureCursor() {
+        val dm = ctx.resources.displayMetrics
+        if (peerX < 0f || peerY < 0f) {
+            peerX = dm.widthPixels / 2f
+            peerY = dm.heightPixels / 2f
+        }
+        peerX = peerX.coerceIn(0f, (dm.widthPixels - 1).coerceAtLeast(1).toFloat())
+        peerY = peerY.coerceIn(0f, (dm.heightPixels - 1).coerceAtLeast(1).toFloat())
+    }
+
+    private fun peerShowPointer() {
+        core.pointer.moveTo(peerX.toInt(), peerY.toInt())
+        main.removeCallbacks(hidePeerPointer)
+        main.postDelayed(hidePeerPointer, 6000)
+    }
+
+    private fun peerRemoteRelease() {
+        peerDragging = false
+        peerMods.clear()
+        main.removeCallbacks(hidePeerPointer)
+        core.pointer.hide()
+    }
+
+    private fun peerSendRemoteState() {
+        val ok = InputService.running != null
+        val why = if (ok) "" else tr("Turn on Seam in Accessibility settings on {name} to control it remotely.", "name" to store.deviceName)
+        send(msg(Proto.T.REMOTE_STATE, "allowed" to ok, "text" to ok, "voice" to ok, "why" to why, "voiceWhy" to why))
+    }
+
+    private fun peerRemoteIn(t: String, m: JSONObject) {
+        if (t == Proto.T.REMOTE_HELLO) {
+            peerSendRemoteState()
+            return
+        }
+        if (t == Proto.T.REMOTE_RELEASE) {
+            peerRemoteRelease()
+            return
+        }
+        val svc = InputService.running
+        if (svc == null) {
+            peerSendRemoteState()
+            return
+        }
+        when (t) {
+            Proto.T.REMOTE_MOVE -> {
+                peerEnsureCursor()
+                val dm = ctx.resources.displayMetrics
+                peerX = (peerX + m.optDouble("dx", 0.0).toFloat()).coerceIn(0f, (dm.widthPixels - 1).coerceAtLeast(1).toFloat())
+                peerY = (peerY + m.optDouble("dy", 0.0).toFloat()).coerceIn(0f, (dm.heightPixels - 1).coerceAtLeast(1).toFloat())
+                peerShowPointer()
+                if (peerDragging) main.post { svc.touch("m", peerX, peerY) }
+            }
+            Proto.T.REMOTE_DOWN -> {
+                peerEnsureCursor()
+                peerShowPointer()
+                when (m.optInt("b", 0)) {
+                    0 -> { peerDragging = true; main.post { svc.touch("d", peerX, peerY) } }
+                    1 -> main.post { svc.nav("back") }
+                    2 -> main.post { svc.nav("home") }
+                }
+            }
+            Proto.T.REMOTE_UP -> {
+                if (m.optInt("b", 0) == 0 && peerDragging) {
+                    peerDragging = false
+                    main.post { svc.touch("u", peerX, peerY) }
+                }
+            }
+            Proto.T.REMOTE_WHEEL -> {
+                peerEnsureCursor()
+                peerShowPointer()
+                val dx = m.optDouble("dx", 0.0)
+                val dy = m.optDouble("dy", 0.0)
+                main.post { svc.scroll(peerX, peerY, -dx / 60.0, -dy / 60.0) }
+            }
+            Proto.T.REMOTE_KEY_DOWN -> {
+                val code = m.optString("code")
+                if (code in setOf("ControlLeft", "ControlRight", "ShiftLeft", "ShiftRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight")) {
+                    peerMods.add(code)
+                } else if (code.isNotEmpty()) {
+                    val meta = peerMeta()
+                    main.post { svc.webKey(code, meta) }
+                }
+            }
+            Proto.T.REMOTE_KEY_UP -> {
+                val code = m.optString("code")
+                peerMods.remove(code)
+            }
+            Proto.T.REMOTE_TEXT -> {
+                val text = m.optString("text")
+                if (text.isNotEmpty()) main.post { svc.typeText(text) }
+            }
+            "remote.nav" -> {
+                val action = m.optString("action")
+                if (action.isNotEmpty()) main.post { svc.nav(action) }
+            }
+            "remote.touch" -> {
+                val dm = ctx.resources.displayMetrics
+                val x = (m.optDouble("nx", 0.5).coerceIn(0.0, 1.0) * dm.widthPixels).toFloat()
+                val y = (m.optDouble("ny", 0.5).coerceIn(0.0, 1.0) * dm.heightPixels).toFloat()
+                val a = m.optString("a")
+                if (a == "d" || a == "m" || a == "u") {
+                    peerX = x; peerY = y
+                    main.post { svc.touch(a, x, y) }
+                }
+            }
+        }
+    }
+
     // A TwinDesk TV (caps tv): whether its cursor can work (TwinDesk TV on in its Accessibility; tv.state).
     val isTv get() = connected && can("tv")
     @Volatile var tvInput = true; private set
@@ -502,6 +658,15 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
             }
             "peer.forget" -> { val id = peerId; main.post { forget(id) } }
             "tv.state" -> { tvInput = m.optBoolean("input", true); core.changed() }
+            DevCtl.STATE -> { peerDev = m; core.remote.peerChanged(); core.changed() }
+            DevCtl.DO -> {
+                core.dev.performAction(m, peerName.ifEmpty { tr("Android device") })
+                main.postDelayed({ lastPeerDevOut = ""; sendDevState(core.dev.buildState()) }, 300)
+            }
+            Proto.T.REMOTE_STATE -> core.remote.onPeerState(m)
+            Proto.T.REMOTE_HELLO, Proto.T.REMOTE_RELEASE, Proto.T.REMOTE_MOVE, Proto.T.REMOTE_DOWN, Proto.T.REMOTE_UP,
+            Proto.T.REMOTE_WHEEL, Proto.T.REMOTE_KEY_DOWN, Proto.T.REMOTE_KEY_UP, Proto.T.REMOTE_TEXT,
+            "remote.nav", "remote.touch" -> peerRemoteIn(m.optString("t"), m)
             "clip" -> clipIn(m)
             "notif" -> notifIn(m)
             "f.offer" -> work.execute { inOffer(m) }

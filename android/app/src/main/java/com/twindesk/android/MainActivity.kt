@@ -196,7 +196,7 @@ private fun peerShown(core: Core, t: Tab): Boolean {
         Tab.FileAccess -> p.can("fs") || "fs" in mine
         Tab.Sound -> p.can("sound")
         Tab.Activity -> p.can("clip") || p.can("notifs") || p.can("files")
-        Tab.Remote -> p.can("trackpad") // a TwinDesk TV: its trackpad (PeerUi TvPad)
+        Tab.Remote -> p.can("trackpad") || p.can("remote") // TV trackpad or Android-to-Android remote control
         else -> false // Calls, Mouse, Keyboard, Remote, ReZume, Media, Camera: a computer's
     }
 }
@@ -327,12 +327,12 @@ fun App(core: Core, resumed: Int) {
     // Another device rang this phone (its Overview › Ring): Stop over whatever page is open, not
     // only on the notification and the Connection page.
     if (core.dev.ringing) {
-        val who = core.host?.name ?: tr("Your computer")
+        val who = core.dev.ringFromName.ifEmpty { core.host?.name ?: tr("Your computer") }
         AlertDialog(
             onDismissRequest = {},
             containerColor = pal.card,
             title = { Text(tr("Ringing"), color = pal.text) },
-            text = { Text(tr("{name} is ringing this phone.", "name" to who), color = pal.muted) },
+            text = { Text(tr("{name} is ringing this device.", "name" to who), color = pal.muted) },
             confirmButton = { TextButton(onClick = { core.dev.stopRing() }) { Text(tr("Stop"), color = pal.bad) } },
         )
     }
@@ -742,6 +742,7 @@ private fun HomePage(core: Core, v: Int, goTab: (Tab) -> Unit) {
                 first = true,
             ) {
                 if (peer.connected) Secondary(if (active) tr("Active") else tr("Focus")) { core.selectPeerView(false) }
+                Secondary(tr("Remote")) { ctx.startActivity(Intent(ctx, RemoteActivity::class.java).putExtra("mode", "pad").putExtra("target", "pc")) }
                 Primary(tr("Screen")) { ctx.startActivity(Intent(ctx, ViewerActivity::class.java)) }
             }
         }
@@ -749,7 +750,8 @@ private fun HomePage(core: Core, v: Int, goTab: (Tab) -> Unit) {
             val active = peerMode(core)
             MacRow(peer.peerName, tr("Android device · Connected"), first = host == null) {
                 if (host != null) Secondary(if (active) tr("Active") else tr("Focus")) { core.selectPeerView(true) }
-                if (peer.can("screen")) Secondary(tr("Screen")) { PeerScreen.view(peer, ctx) }
+                if (peer.can("remote")) Secondary(tr("Remote")) { ctx.startActivity(Intent(ctx, RemoteActivity::class.java).putExtra("mode", "pad").putExtra("target", "peer")) }
+                if (peer.can("screen")) Primary(tr("Screen")) { PeerScreen.view(peer, ctx) }
             }
         }
         if (host == null && !peer.connected) {
@@ -769,8 +771,13 @@ private fun HomePage(core: Core, v: Int, goTab: (Tab) -> Unit) {
         }
     }
 
-    // Biometric unlock card right on Home Control Center when a computer supports it.
-    if (host != null && !peerMode(core)) UnlockCard(core, host.name)
+    // Biometric unlock & live device power/remote controls right on Home Control Center.
+    if (host != null && !peerMode(core)) {
+        UnlockCard(core, host.name)
+        ComputerCard(core, host.name)
+    } else if (peer.connected && peerMode(core)) {
+        PeerControlsCard(core, peer, v)
+    }
 
     // 1-Tap Quick Actions (2-column Material 3 tiles)
     @Composable
@@ -1106,18 +1113,41 @@ private fun ComputerCard(core: Core, name: String) {
         else tr("{name} has TwinDesk {theirs} and this phone has {version}. Update TwinDesk on {name} to use all features.", "name" to name, "theirs" to theirs, "version" to BuildConfig.VERSION_NAME), "warn")
     val can = c.optJSONObject("can") ?: return
     if (can.length() == 0) return
+    var confirmPower by remember { mutableStateOf<String?>(null) }
+    confirmPower?.let { act ->
+        val isRestart = act == "restart"
+        AlertDialog(
+            onDismissRequest = { confirmPower = null },
+            containerColor = pal.card,
+            title = { Text(if (isRestart) tr("Restart {name}?", "name" to name) else tr("Shut down {name}?", "name" to name), color = pal.text) },
+            text = { Text(if (isRestart) tr("{name} will restart in 5 seconds. Save any open work first.", "name" to name) else tr("{name} will shut down in 5 seconds. Save any open work first.", "name" to name), color = pal.muted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmPower = null
+                    core.dev.ask(act)
+                }) { Text(if (isRestart) tr("Restart") else tr("Shut down"), color = pal.bad) }
+            },
+            dismissButton = { TextButton(onClick = { confirmPower = null }) { Text(tr("Cancel"), color = pal.muted) } },
+        )
+    }
     MacCard(name) {
-        MacRow("TwinDesk", tr("On {name}", "name" to name), true) { Text(theirs.ifEmpty { tr("Older") }, color = if (older) pal.bad else pal.muted, fontSize = 14.sp) }
+        MacRow("Seam", tr("On {name}", "name" to name), true) { Text(theirs.ifEmpty { tr("Older") }, color = if (older) pal.bad else pal.muted, fontSize = 14.sp) }
         // A laptop's battery (its dev.state, shared/devlocal.js); a desktop sends none.
         val batt = c.optInt("battery", -1)
         if (batt in 0..100) MacRow(batteryText(batt, c.optBoolean("charging")), tr("On {name}", "name" to name))
         val ringing = c.optBoolean("ringing")
-        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (can.optBoolean("ring")) ChipButton({ core.dev.ask(if (ringing) "ringStop" else "ring") }, Modifier.weight(1f)) {
                 Text(if (ringing) tr("Stop") else tr("Ring"), color = if (ringing) pal.bad else pal.text, maxLines = 1)
             }
             if (can.optBoolean("lock")) ChipButton({ core.dev.ask("lock") }, Modifier.weight(1f)) { Text(tr("Lock"), color = pal.text, maxLines = 1) }
             if (can.optBoolean("sleep")) ChipButton({ core.dev.ask("sleep") }, Modifier.weight(1f)) { Text(tr("Sleep"), color = pal.text, maxLines = 1) }
+        }
+        if (can.optBoolean("restart") || can.optBoolean("shutdown")) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (can.optBoolean("restart")) ChipButton({ confirmPower = "restart" }, Modifier.weight(1f)) { Text(tr("Restart"), color = pal.bad, maxLines = 1) }
+                if (can.optBoolean("shutdown")) ChipButton({ confirmPower = "shutdown" }, Modifier.weight(1f)) { Text(tr("Shut down"), color = pal.bad, maxLines = 1) }
+            }
         }
         var first = true
         if (can.optBoolean("bluetooth") && c.has("bluetooth")) { SwitchRow(tr("Bluetooth"), tr("On {name}", "name" to name), c.optBoolean("bluetooth"), first = first) { core.dev.ask("bluetooth", "on" to it) }; first = false }

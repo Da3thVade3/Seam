@@ -195,6 +195,87 @@ class InputService : AccessibilityService() {
         }
     }
 
+    // Direct text insertion (for Unicode / emoji / remote.text from a paired Android peer).
+    fun typeText(add: String) {
+        if (add.isEmpty()) return
+        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
+        if (!node.isEditable) return
+        val t = text(node)
+        var s = node.textSelectionStart.takeIf { it >= 0 } ?: t.length
+        var e = node.textSelectionEnd.takeIf { it >= 0 } ?: t.length
+        if (s > e) s = e.also { e = s }
+        s = s.coerceIn(0, t.length)
+        e = e.coerceIn(0, t.length)
+        insert(node, t, s, e, add)
+    }
+
+    // System navigation actions from a paired Android peer (remote.nav).
+    fun nav(action: String) {
+        when (action) {
+            "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
+            "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+            "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            "notifs" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            "lock" -> if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+        }
+    }
+
+    // Translate web KeyboardEvent.code (from remote.html) into Android key / media / nav actions.
+    fun webKey(code: String, meta: Int) {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        when (code) {
+            "AudioVolumeUp" -> { am?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI); return }
+            "AudioVolumeDown" -> { am?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI); return }
+            "AudioVolumeMute" -> { am?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, android.media.AudioManager.FLAG_SHOW_UI); return }
+            "MediaPlayPause" -> {
+                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                return
+            }
+            "MediaTrackNext" -> {
+                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT))
+                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT))
+                return
+            }
+            "MediaTrackPrevious" -> {
+                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+                return
+            }
+        }
+        val kc = when {
+            code.length == 4 && code.startsWith("Key") && code[3] in 'A'..'Z' -> KeyEvent.KEYCODE_A + (code[3] - 'A')
+            code.length == 6 && code.startsWith("Digit") && code[5] in '0'..'9' -> KeyEvent.KEYCODE_0 + (code[5] - '0')
+            else -> when (code) {
+                "Space" -> KeyEvent.KEYCODE_SPACE
+                "Enter", "NumpadEnter" -> KeyEvent.KEYCODE_ENTER
+                "Backspace" -> KeyEvent.KEYCODE_DEL
+                "Delete" -> KeyEvent.KEYCODE_FORWARD_DEL
+                "Escape" -> KeyEvent.KEYCODE_ESCAPE
+                "Tab" -> KeyEvent.KEYCODE_TAB
+                "ArrowLeft" -> KeyEvent.KEYCODE_DPAD_LEFT
+                "ArrowRight" -> KeyEvent.KEYCODE_DPAD_RIGHT
+                "ArrowUp" -> KeyEvent.KEYCODE_DPAD_UP
+                "ArrowDown" -> KeyEvent.KEYCODE_DPAD_DOWN
+                "Home" -> KeyEvent.KEYCODE_MOVE_HOME
+                "End" -> KeyEvent.KEYCODE_MOVE_END
+                "Minus" -> KeyEvent.KEYCODE_MINUS
+                "Equal" -> KeyEvent.KEYCODE_EQUALS
+                "BracketLeft" -> KeyEvent.KEYCODE_LEFT_BRACKET
+                "BracketRight" -> KeyEvent.KEYCODE_RIGHT_BRACKET
+                "Backslash" -> KeyEvent.KEYCODE_BACKSLASH
+                "Semicolon" -> KeyEvent.KEYCODE_SEMICOLON
+                "Quote" -> KeyEvent.KEYCODE_APOSTROPHE
+                "Comma" -> KeyEvent.KEYCODE_COMMA
+                "Period" -> KeyEvent.KEYCODE_PERIOD
+                "Slash" -> KeyEvent.KEYCODE_SLASH
+                "Backquote" -> KeyEvent.KEYCODE_GRAVE
+                else -> 0
+            }
+        }
+        if (kc != 0) key(true, kc, meta)
+    }
+
     // The computer's Enter in a chat app (phone.send): the app's own Send button, found by its id
     // (WhatsApp, Instagram) or, in that app only, a button named Send (Telegram and Messenger have no ids); else
     // the keyboard's Enter action on the field (it sends where the app makes Enter send).

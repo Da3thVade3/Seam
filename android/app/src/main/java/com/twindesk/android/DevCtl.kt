@@ -86,18 +86,22 @@ class DevCtl(core: Core) : Feature(core) {
         }
     }
 
+    fun peerChanged() {
+        watch(core.link.connected || core.peer.connected)
+    }
+
     override fun onClosed() {
         main.removeCallbacks(askAgain)
-        watch(false)
-        ring(false)
+        watch(core.peer.connected)
+        if (!core.peer.connected) ring(false)
         computer = null
         main.post { onComputer?.invoke() }
     }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         when (t) {
-            DO -> main.post { act(m) }
-            STATE -> { computer = m; core.changed(); main.post { onComputer?.invoke() } }
+            DO -> main.post { performAction(m, core.host?.name.orEmpty()) }
+            STATE -> { computer = m; core.remote.pushDev(); core.changed(); main.post { onComputer?.invoke() } }
             // Explorer's Capture from phone on the computer: the camera here, each photo there.
             CaptureActivity.T -> main.post {
                 if (m.optBoolean("on")) {
@@ -129,7 +133,16 @@ class DevCtl(core: Core) : Feature(core) {
         }
     }
 
-    // ---- what the computer asks ----
+    // ---- what the computer (or a paired Android peer) asks ----
+
+    @Volatile var ringFromName = ""; private set
+
+    fun performAction(m: JSONObject, fromName: String = "") {
+        main.post {
+            if (fromName.isNotEmpty()) ringFromName = fromName
+            act(m)
+        }
+    }
 
     private fun act(m: JSONObject) {
         runCatching {
@@ -168,7 +181,7 @@ class DevCtl(core: Core) : Feature(core) {
         runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0) }
         r.play()
         ringtone = r
-        Notify.ringing(ctx, core.host?.name.orEmpty())
+        Notify.ringing(ctx, ringFromName.ifEmpty { core.host?.name.orEmpty() })
         core.changed()
         main.postDelayed(stopRing, RING_MS)
         later(0)
@@ -248,8 +261,7 @@ class DevCtl(core: Core) : Feature(core) {
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
 
-    private fun sendState() {
-        if (!core.link.connected) return
+    fun buildState(): JSONObject {
         val qs = JSONObject()
         val detail = JSONObject()
         val panel = JSONObject()
@@ -287,9 +299,19 @@ class DevCtl(core: Core) : Feature(core) {
         val can = JSONObject().put("ring", true).put("qs", true).put("ringer", true).put("volume", true)
         if (InputService.running != null && Build.VERSION.SDK_INT >= 28) can.put("lock", true)
         val m = msg(STATE, "can" to can, "ringing" to (ringtone != null), "qs" to qs, "info" to info())
-        m.put("app", JSONObject().put("v", BuildConfig.VERSION_NAME)) // which TwinDesk (shared/appinfo.js): the computer warns when it's older
+        m.put("app", JSONObject().put("v", BuildConfig.VERSION_NAME)) // which Seam (shared/appinfo.js): the computer warns when it's older
         top()?.let { m.put("top", jsonArray(it)) }
+        return m
+    }
+
+    private fun sendState() {
+        val hasPc = core.link.connected
+        val hasPeer = core.peer.connected
+        if (!hasPc && !hasPeer) return
+        val m = buildState()
         val k = m.toString()
+        if (hasPeer) core.peer.sendDevState(m)
+        if (!hasPc) return
         if (k == last) return
         last = k
         if (asking) m.put("ask", true) // the computer answers with its own (shared/devctl.js)

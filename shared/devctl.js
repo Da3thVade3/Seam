@@ -23,7 +23,7 @@ const { viaAdb } = require('./devadb.js');
 const AppInfo = require('./appinfo.js');
 
 const T = { DO: 'dev.do', STATE: 'dev.state' };
-const DOS = ['ring', 'ringStop', 'lock', 'sleep', 'bluetooth', 'dnd', 'volume', 'qs', 'ringer', 'mediaHere'];
+const DOS = ['ring', 'ringStop', 'lock', 'sleep', 'restart', 'shutdown', 'bluetooth', 'dnd', 'volume', 'qs', 'ringer', 'mediaHere'];
 const QS = ['wifi', 'bluetooth', 'data', 'hotspot', 'torch', 'dnd', 'rotate', 'saver'];
 const POLL_MS = 60000;
 const ASKED_MS = 150000; // a peer that asks: our state stays fresh this long after its last ask

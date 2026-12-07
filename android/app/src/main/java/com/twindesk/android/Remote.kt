@@ -22,6 +22,7 @@ class Remote(core: Core) : Feature(core) {
     @Volatile var active = false; private set // RemoteActivity is in front
     private var host: WebHost? = null
     private var mode = "pad"
+    private var target = "pc" // "pc" or "peer" (controlling a connected Android phone/tablet)
     @Volatile private var ble: Boolean? = null // what the page was last told (through Bluetooth it sends moves less often)
 
     // The touchpad's pointer speed (also the gamepad's right stick and the screen viewer's touchpad).
@@ -60,12 +61,48 @@ class Remote(core: Core) : Feature(core) {
 
     fun opts(): JSONObject {
         ble = core.link.ble
-        return msg("opts", "mode" to mode, "name" to (core.host?.name ?: tr("the computer")), "me" to core.store.deviceName, "connected" to (core.host != null),
-            "os" to (core.host?.os ?: ""), "ble" to core.link.ble, "speed" to speed.toDouble(), "tap" to tapClick, "smooth" to smooth, "pad" to padMap(), "layout" to layout(),
-            "bt" to (core.btPadMade && core.btPad.connected), "btName" to (if (core.btPadMade) core.btPad.hostName else ""),
+        val isPeer = target == "peer"
+        val peer = core.peer
+        return msg(
+            "opts",
+            "mode" to mode,
+            "target" to target,
+            "name" to (if (isPeer) peer.peerName.ifEmpty { tr("Android device") } else (core.host?.name ?: tr("the computer"))),
+            "me" to core.store.deviceName,
+            "connected" to (if (isPeer) peer.connected else (core.host != null)),
+            "os" to (if (isPeer) peer.peerOs.ifEmpty { "android" } else (core.host?.os ?: "")),
+            "ble" to (!isPeer && core.link.ble),
+            "speed" to speed.toDouble(),
+            "tap" to tapClick,
+            "smooth" to smooth,
+            "pad" to padMap(),
+            "layout" to layout(),
+            "bt" to (!isPeer && core.btPadMade && core.btPad.connected),
+            "btName" to (if (!isPeer && core.btPadMade) core.btPad.hostName else ""),
             // The gamepad's Keys: its controls and what each can press.
             "controls" to org.json.JSONArray(CONTROLS.map { org.json.JSONArray(listOf(it.first, it.second)) }),
-            "keys" to org.json.JSONArray(KEYS.map { org.json.JSONArray(listOf(it.first, it.second)) }))
+            "keys" to org.json.JSONArray(KEYS.map { org.json.JSONArray(listOf(it.first, it.second)) }),
+        )
+    }
+
+    fun pushDev() {
+        val h = host ?: return
+        val st = if (target == "peer") core.peer.peerDev else core.dev.computer
+        if (st != null) h.post(st)
+    }
+
+    fun peerChanged() {
+        if (target != "peer") return
+        host?.post(opts())
+        pushDev()
+    }
+
+    fun onPeerState(m: JSONObject) {
+        if (target != "peer") return
+        allowed = m.optBoolean("allowed", false)
+        why = m.optString("why")
+        host?.post(m)
+        core.changed()
     }
 
     // As a Bluetooth gamepad (BtPad) connected or not: an open page follows.
@@ -82,17 +119,26 @@ class Remote(core: Core) : Feature(core) {
 
     // The session moved between Bluetooth and Wi-Fi (Core.onChange): an open page follows.
     fun linkChanged() {
-        if (host != null && ble != core.link.ble) host?.post(opts())
+        if (host != null && target == "pc" && ble != core.link.ble) host?.post(opts())
     }
 
-    private fun hello() { if (core.link.connected) core.send(msg(Proto.T.REMOTE_HELLO)) }
+    private fun hello() {
+        if (target == "peer") {
+            if (core.peer.connected) core.peer.send(msg(Proto.T.REMOTE_HELLO))
+        } else if (core.link.connected) {
+            core.send(msg(Proto.T.REMOTE_HELLO))
+        }
+    }
 
-    fun attach(h: WebHost, mode: String) {
+    fun attach(h: WebHost, mode: String, target: String = "pc") {
         host = h
         this.mode = mode
+        this.target = target
         active = true
+        allowed = null
+        why = ""
         h.post(opts())
-        allowed?.let { h.post(msg(Proto.T.REMOTE_STATE, "allowed" to it)) }
+        pushDev()
         hello()
         core.changed()
     }
@@ -101,23 +147,31 @@ class Remote(core: Core) : Feature(core) {
         if (host !== h) return
         host = null
         active = false
-        if (core.link.connected) core.send(msg(Proto.T.REMOTE_RELEASE))
+        if (target == "peer") {
+            if (core.peer.connected) core.peer.send(msg(Proto.T.REMOTE_RELEASE))
+        } else if (core.link.connected) {
+            core.send(msg(Proto.T.REMOTE_RELEASE))
+        }
+        target = "pc"
         core.changed()
     }
 
     override fun onWelcome(host: Host) {
+        if (target != "pc") return
         allowed = null
         this.host?.post(opts())
         if (active) hello()
     }
 
     override fun onClosed() {
+        if (target != "pc") return
         allowed = null
         host?.post(opts())
     }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         if (t != Proto.T.REMOTE_STATE) return false
+        if (target != "pc") return true
         allowed = m.optBoolean("allowed", false)
         why = m.optString("why")
         host?.post(m)
@@ -171,36 +225,51 @@ class Remote(core: Core) : Feature(core) {
 class RemoteActivity : ComponentActivity() {
     private var host: WebHost? = null
     private var mode = "pad"
+    private var target = "pc"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mode = when (val m = intent.getStringExtra("mode")) { "gamepad", "voice", "air", "present" -> m; else -> "pad" }
+        target = if (intent.getStringExtra("target") == "peer") "peer" else "pc"
         if (mode == "gamepad") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Voice typing keeps the system bars, and the page sits inside them and above the keyboard
-        // (edge to edge is enforced, so by the insets: below), its box and keys in sight while
-        // Gboard's microphone listens.
-        if (mode != "voice") {
+        val needsIme = mode == "pad" || mode == "voice"
+        if (needsIme) {
+            @Suppress("DEPRECATION")
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        } else {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             WindowInsetsControllerCompat(window, window.decorView).apply {
                 hide(WindowInsetsCompat.Type.systemBars())
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
         }
-        val h = WebHost(this, "remote.html", Core.get(this)) { ev, _ ->
-            when (ev) {
-                "close" -> finish()
-                // The touchpad's Rotate: sideways and back (the gamepad is always sideways).
-                "rotate" -> requestedOrientation =
-                    if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
-                    else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
-                "keyboard" -> host?.keyboard(true)
-                "padReset" -> Core.get(this).remote.resetPad() // the gamepad's Keys › Reset
-                "keyboardOff" -> host?.keyboard(false)
-            }
-        }
+        val core = Core.get(this)
+        val sendFn: ((JSONObject) -> Unit)? = if (target == "peer") { m -> core.peer.send(m) } else null
+        val moveFn: ((Int, Double, Double, Boolean) -> Unit)? = if (target == "peer") { kind, a, b, _ ->
+            core.peer.send(msg(if (kind == 0) Proto.T.REMOTE_MOVE else Proto.T.REMOTE_WHEEL, "dx" to a, "dy" to b))
+        } else null
+        val h = WebHost(
+            this,
+            "remote.html",
+            core,
+            onEvent = { ev, _ ->
+                when (ev) {
+                    "close" -> finish()
+                    // The touchpad's Rotate: sideways and back (the gamepad is always sideways).
+                    "rotate" -> requestedOrientation =
+                        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+                        else ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+                    "keyboard" -> host?.keyboard(true)
+                    "padReset" -> core.remote.resetPad() // the gamepad's Keys › Reset
+                    "keyboardOff" -> host?.keyboard(false)
+                }
+            },
+            sendOverride = sendFn,
+            moveOverride = moveFn,
+        )
         host = h
-        if (mode == "voice") {
+        if (needsIme) {
             val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.rgb(11, 11, 13)) }
             frame.addView(h.view, android.widget.FrameLayout.LayoutParams(-1, -1))
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(frame) { v, ins ->
@@ -222,7 +291,7 @@ class RemoteActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        host?.let { Core.get(this).remote.attach(it, mode) }
+        host?.let { Core.get(this).remote.attach(it, mode, target) }
     }
 
     override fun onStop() {

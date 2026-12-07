@@ -64,6 +64,34 @@
       ]);
       const devCard = el('div', { class: 'card seam-home-card keep-on' }, [devHead, devList]);
 
+      // 1b. Selected Device Controls (works for whichever phone, tablet or PC is selected!)
+      const ctlTitle = el('span', { class: 'seam-sec-title' });
+      const ctlOpen = UI.button(t('Overview ›'), () => go('overview'), 'small');
+      const ctlRow = el('div', { class: 'seam-dev-strip' });
+      const ctlVolWrap = el('div', { class: 'seam-sec-head', style: 'margin-top:8px;gap:10px' });
+      const ctlVolLbl = el('span', { class: 'hint', text: t('Volume') });
+      const ctlVol = el('input', { attrs: { type: 'range', min: '0', max: '100', value: '50' }, style: 'flex:1;accent-color:var(--accent)' });
+      const ctlVolVal = el('span', { class: 'hint', text: '50%' });
+      ctlVolWrap.append(ctlVolLbl, ctlVol, ctlVolVal);
+      const ctlCard = el('div', { class: 'card seam-home-card keep-on' }, [
+        el('div', { class: 'seam-sec-head' }, [ctlTitle, ctlOpen]),
+        ctlRow,
+        ctlVolWrap,
+      ]);
+      ctlCard.hidden = true;
+      let ctlVolTimer = null;
+      let ctlVolIsPhone = true;
+      ctlVol.oninput = () => {
+        const pct = Number(ctlVol.value);
+        ctlVolVal.textContent = `${pct}%`;
+        clearTimeout(ctlVolTimer);
+        ctlVolTimer = setTimeout(() => {
+          if (!api.deviceDo) return;
+          const level = Math.max(0, Math.min(1, pct / 100));
+          api.deviceDo(ctlVolIsPhone ? { do: 'volume', stream: 'media', level } : { do: 'volume', level });
+        }, 70);
+      };
+
       // 2. Quick Actions Grid (6 live 1-click tiles)
       const makeTile = (id, title, sub, iconName, onClick) => {
         const badge = el('span', { class: 'seam-qa-badge' });
@@ -157,7 +185,7 @@
 
       const bottomGrid = el('div', { class: 'seam-home-split' }, [filesCard, phoneCard]);
 
-      body.append(devCard, qaSection, bottomGrid);
+      body.append(devCard, ctlCard, qaSection, bottomGrid);
 
       const paintQa = (tile, active, activeText, offText) => {
         tile.btn.classList.toggle('active', !!active);
@@ -166,6 +194,7 @@
       };
 
       let lastDevKey = '';
+      let lastCtlKey = '';
       return (s) => {
         // Build device pills for Mesh (s.peers) or 1-to-1 (s.phone / s.peer)
         const devs = [];
@@ -239,6 +268,71 @@
               };
               return card;
             }));
+          }
+        }
+
+        // Paint Selected Device Controls card (Phone, Tablet or remote PC)
+        const selPeer = devs.find((d) => d.selected && d.connected) || devs.find((d) => d.connected) || null;
+        const phCtl = s.phone && s.phone.ctl ? s.phone.ctl : null;
+        const pcCtl = s.peerCtl || null;
+        const activeCtl = (selPeer && selPeer.isPhone) ? phCtl : (pcCtl || phCtl);
+        if (!selPeer || !api.deviceDo) {
+          ctlCard.hidden = true;
+          lastCtlKey = '';
+        } else {
+          ctlCard.hidden = false;
+          ctlTitle.textContent = t('{name} controls', { name: selPeer.name });
+          ctlVolIsPhone = !!selPeer.isPhone;
+          const ringing = !!(activeCtl && activeCtl.ringing);
+          const qs = selPeer.isPhone ? (activeCtl && activeCtl.qs ? activeCtl.qs : (s.phone && s.phone.qs ? s.phone.qs : null)) : null;
+          const viewed = !!(s.phone && s.phone.viewed);
+          const ctlKey = JSON.stringify({
+            id: selPeer.id,
+            isPhone: selPeer.isPhone,
+            ringing,
+            viewed,
+            dnd: qs ? qs.dnd : (activeCtl && activeCtl.dnd),
+            torch: qs ? qs.torch : undefined,
+            rotate: qs ? qs.rotate : undefined,
+            ringer: qs ? qs.ringer : undefined,
+            sleep: !!(activeCtl && activeCtl.can && activeCtl.can.sleep),
+          });
+          if (ctlKey !== lastCtlKey) {
+            lastCtlKey = ctlKey;
+            const btns = [];
+            const mkBtn = (label, active, onClick) => {
+              const b = UI.button(label, onClick, 'small' + (active ? ' primary' : ''));
+              btns.push(b);
+            };
+            if (selPeer.isPhone && api.phoneScreen) {
+              mkBtn(t('Show screen'), viewed, () => api.phoneScreen(!viewed));
+            }
+            mkBtn(t('Lock'), false, () => api.deviceDo({ do: 'lock' }));
+            mkBtn(ringing ? t('Stop ringing') : t('Ring'), ringing, () => api.deviceDo({ do: ringing ? 'ringStop' : 'ring' }));
+            if (selPeer.isPhone && qs) {
+              if (typeof qs.dnd === 'boolean') mkBtn(t('Do not disturb'), qs.dnd, () => api.deviceDo({ do: 'qs', id: 'dnd', on: !qs.dnd }));
+              if (typeof qs.torch === 'boolean') mkBtn(t('Torch'), qs.torch, () => api.deviceDo({ do: 'qs', id: 'torch', on: !qs.torch }));
+              if (typeof qs.rotate === 'boolean') mkBtn(t('Auto-rotate'), qs.rotate, () => api.deviceDo({ do: 'qs', id: 'rotate', on: !qs.rotate }));
+              if (qs.ringer) {
+                const nextR = qs.ringer === 'ring' ? 'vibrate' : qs.ringer === 'vibrate' ? 'silent' : 'ring';
+                mkBtn(t('Ringer: {mode}', { mode: qs.ringer }), qs.ringer !== 'ring', () => api.deviceDo({ do: 'ringer', mode: nextR }));
+              }
+            } else if (!selPeer.isPhone) {
+              if (activeCtl && activeCtl.can && activeCtl.can.sleep) mkBtn(t('Sleep'), false, () => api.deviceDo({ do: 'sleep' }));
+              if (activeCtl && activeCtl.can && activeCtl.can.dnd && typeof activeCtl.dnd === 'boolean') {
+                mkBtn(t('Do not disturb'), activeCtl.dnd, () => api.deviceDo({ do: 'dnd', on: !activeCtl.dnd }));
+              }
+            }
+            ctlRow.replaceChildren(...btns);
+          }
+          const vol = selPeer.isPhone
+            ? (qs && typeof qs.volume === 'number' ? qs.volume : null)
+            : (activeCtl && typeof activeCtl.volume === 'number' ? activeCtl.volume : null);
+          ctlVolWrap.hidden = vol == null;
+          if (vol != null && document.activeElement !== ctlVol) {
+            const pct = Math.round(vol * 100);
+            ctlVol.value = String(pct);
+            ctlVolVal.textContent = `${pct}%`;
           }
         }
 

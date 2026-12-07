@@ -18,15 +18,49 @@ body:not(.pad) .pad-only, body:not(.gamepad) .game-only, body:not(.voice) .voice
 #note-on[hidden] { display: none; }
 
 /* ---- touchpad ---- */
-#pad-view { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 14px; box-sizing: border-box; }
+body.pad { touch-action: manipulation; }
+#pad-view { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; box-sizing: border-box; }
+#kbd-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--accent); box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.2); }
+#kbd-bar[hidden] { display: none; }
+#kbd { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; background: transparent; color: var(--text); font: 16px system-ui, sans-serif; padding: 0 8px; user-select: text; -webkit-user-select: text; touch-action: auto; }
+#kbd::placeholder { color: #7c7c82; }
+#kbd-bar button { flex: none; min-width: 40px; height: 36px; padding: 0 10px; font-size: 16px; border-radius: 10px; background: #26262a; border-color: #38383d; touch-action: manipulation; }
+#kbd-enter { background: var(--accent) !important; border-color: var(--accent) !important; font-weight: 600; }
+#mods { flex: none; display: flex; gap: 5px; }
+#mods button { flex: 1; min-width: 0; height: 38px; padding: 0 4px; font-size: 12.5px; font-weight: 600; border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: manipulation; }
+#mods button.win-tap { flex: 0.85; font-size: 15px; }
 #keys { flex: none; display: flex; gap: 6px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
 #keys::-webkit-scrollbar { display: none; }
-#keys button { flex: none; min-width: 46px; height: 40px; padding: 0 10px; font-size: 14px; }
-#pad { flex: 1; min-height: 120px; border-radius: 16px; background: var(--pad); border: 1px solid var(--line); display: grid; place-items: center; text-align: center; color: #55555a; font-size: 13px; line-height: 1.6; padding: 16px; }
-#clicks { flex: none; display: flex; gap: 10px; height: 64px; }
+#keys button { flex: none; min-width: 44px; height: 36px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
+#pad { flex: 1; min-height: 76px; border-radius: 16px; background: var(--pad); border: 1px solid var(--line); display: grid; place-items: center; text-align: center; color: #55555a; font-size: 13px; line-height: 1.6; padding: 12px; touch-action: none; }
+#clicks { flex: none; display: flex; gap: 10px; height: 54px; }
 #clicks button { flex: 1; font-size: 15px; }
-/* The soft keyboard types into this (off screen); what is typed goes to the computer as keys. */
-#kbd { position: fixed; left: -1000px; top: 0; width: 10px; height: 10px; opacity: 0; }
+#b-power { min-width: 38px; padding: 0 10px !important; font-size: 15px !important; }
+#b-power.warn { background: #3a2310; border-color: #ff9f0a; color: #ffd080; }
+
+/* ---- power & device controls sheet ---- */
+#power-sheet { position: fixed; inset: 0; z-index: 8; background: rgba(0, 0, 0, 0.72); display: flex; align-items: flex-end; justify-content: center; padding: 12px; box-sizing: border-box; touch-action: auto; }
+#power-sheet[hidden] { display: none; }
+#power-card { width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto; background: #161619; border: 1px solid var(--line); border-radius: 22px; padding: 14px 14px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; touch-action: pan-y; }
+#power-card header { display: flex; align-items: center; gap: 10px; }
+#power-card header b { flex: 1; font-size: 16px; }
+#power-card header button { height: 34px; padding: 0 14px; font-size: 14px; background: var(--accent); border-color: var(--accent); font-weight: 600; touch-action: manipulation; }
+#power-note { font-size: 12.5px; color: #ffd080; background: rgba(255, 159, 10, 0.16); padding: 8px 10px; border-radius: 10px; line-height: 1.4; }
+#power-note[hidden] { display: none; }
+.p-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.p-grid:empty { display: none; }
+.p-grid button { height: 46px; padding: 0 12px; font-size: 14px; font-weight: 600; border-radius: 13px; display: flex; align-items: center; justify-content: center; gap: 6px; touch-action: manipulation; }
+.p-grid button.danger { color: #ff6961; border-color: rgba(255, 105, 97, 0.35); background: rgba(255, 69, 58, 0.12); }
+.p-grid button.confirm { background: #ff453a !important; border-color: #ff453a !important; color: #fff !important; }
+#power-vol { display: flex; flex-direction: column; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+#power-vol[hidden] { display: none; }
+.p-vol-head { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--muted); }
+.p-vol-row { display: flex; align-items: center; gap: 10px; }
+#power-vol-slider { flex: 1; accent-color: var(--accent); touch-action: manipulation; }
+#power-mute { height: 34px; padding: 0 12px; font-size: 13px; touch-action: manipulation; }
+.p-seg { display: flex; gap: 6px; }
+.p-seg[hidden] { display: none; }
+.p-seg button { flex: 1; height: 38px; font-size: 13.5px; font-weight: 500; border-radius: 11px; touch-action: manipulation; }
 
 /* ---- gamepad (held sideways): laid out like an Xbox controller; the triggers and bumpers big in the
    top corners, where the index fingers (or the thumbs, reaching up) find them ---- */

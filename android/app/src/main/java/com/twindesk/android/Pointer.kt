@@ -39,6 +39,11 @@ class Pointer(core: Core) : Feature(core) {
 
     override fun onClosed() = hide()
 
+    // Used by Peer remote control (Phone ↔ Tablet) to draw and move the same pointer arrow.
+    fun moveTo(x: Int, y: Int) {
+        main.post { show(x, y) }
+    }
+
     private fun show(x: Int, y: Int) {
         val service = InputService.running
         val want: Context = service ?: core.ctx

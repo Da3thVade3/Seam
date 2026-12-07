@@ -460,7 +460,7 @@ class PeerCaptureService : Service() {
             else -> tr("Sharing sound with {name}", "name" to peer.peerName)
         }
         val text = when {
-            codec != null -> tr("Only to look at: {name} can’t control this phone.", "name" to peer.peerName)
+            codec != null -> tr("Screen is shared with {name}.", "name" to peer.peerName)
             else -> tr("Audio is playing on {name}.", "name" to peer.peerName)
         }
         val stop = PendingIntent.getService(this, 20, Intent(this, PeerCaptureService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
@@ -855,10 +855,60 @@ class PeerViewActivity : Activity(), SurfaceHolder.Callback {
         label = TextView(this).apply { setTextColor(Color.WHITE); textSize = 16f; gravity = Gravity.CENTER; setPadding(48, 48, 48, 48) }
         frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
         frame.addView(label, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        val peer = Core.get(this).peer
+        if (peer.connected && peer.can("remote")) {
+            view.setOnTouchListener { v, ev ->
+                if (v.width <= 0 || v.height <= 0) return@setOnTouchListener false
+                val a = when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> "d"
+                    android.view.MotionEvent.ACTION_MOVE -> "m"
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> "u"
+                    else -> null
+                } ?: return@setOnTouchListener false
+                val nx = (ev.x / v.width.toFloat()).coerceIn(0f, 1f).toDouble()
+                val ny = (ev.y / v.height.toFloat()).coerceIn(0f, 1f).toDouble()
+                peer.send(msg("remote.touch", "a" to a, "nx" to nx, "ny" to ny))
+                true
+            }
+            val dp = resources.displayMetrics.density
+            val bar = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.argb(205, 24, 24, 28))
+                    cornerRadius = 24 * dp
+                    setStroke((1 * dp).toInt(), Color.argb(90, 255, 255, 255))
+                }
+            }
+            fun addCtrl(lbl: String, onTap: () -> Unit) {
+                val b = TextView(this).apply {
+                    text = lbl
+                    setTextColor(Color.WHITE)
+                    textSize = 13.5f
+                    setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+                    setOnClickListener { onTap() }
+                }
+                bar.addView(b)
+            }
+            addCtrl("◀") { peer.send(msg("remote.nav", "action" to "back")) }
+            addCtrl("●") { peer.send(msg("remote.nav", "action" to "home")) }
+            addCtrl("▢") { peer.send(msg("remote.nav", "action" to "recents")) }
+            addCtrl("⌨") {
+                startActivity(Intent(this, RemoteActivity::class.java).putExtra("mode", "pad").putExtra("target", "peer"))
+            }
+            addCtrl("🔒") { peer.peerDo("lock") }
+            addCtrl("✕") { finish() }
+            frame.addView(
+                bar,
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                    bottomMargin = (20 * dp).toInt()
+                },
+            )
+        }
         setContentView(frame)
         MirrorRail(this) { view }.attach() // the side rail: Auto-rotate, Screenshot
         view.holder.addCallback(this)
-        val peer = Core.get(this).peer
         if (!peer.connected) { finish(); return }
         PeerScreen.viewer = this
         val player = if (peer.screenSound && peer.can("sound")) PeerScreen.ensureAudioPlayer() else null // an iPhone has no sound to send

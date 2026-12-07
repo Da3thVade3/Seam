@@ -122,6 +122,13 @@ object Proto {
         const val REMOTE_HELLO = "remote.hello"
         const val REMOTE_STATE = "remote.state"
         const val REMOTE_RELEASE = "remote.release"
+        const val REMOTE_MOVE = "remote.mm"
+        const val REMOTE_DOWN = "remote.md"
+        const val REMOTE_UP = "remote.mu"
+        const val REMOTE_WHEEL = "remote.wh"
+        const val REMOTE_KEY_DOWN = "remote.kd"
+        const val REMOTE_KEY_UP = "remote.ku"
+        const val REMOTE_TEXT = "remote.text"
         // ReZume (Rezume.kt, shared/rezume.js)
         const val RZ_POLICY = "rz.policy"
         const val RZ_OFFER = "rz.offer"

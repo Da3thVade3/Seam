@@ -19,7 +19,14 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import org.json.JSONObject
 
-class WebHost(ctx: Context, page: String, private val core: Core, private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> }) {
+class WebHost(
+    ctx: Context,
+    page: String,
+    private val core: Core,
+    private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> },
+    private val sendOverride: ((JSONObject) -> Unit)? = null,
+    private val moveOverride: ((Int, Double, Double, Boolean) -> Unit)? = null,
+) {
     private val main = Handler(Looper.getMainLooper())
     private var ready = false
     private val queue = mutableListOf<JSONObject>()
@@ -59,14 +66,18 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
         }
 
         @JavascriptInterface fun send(json: String) {
-            runCatching { core.send(JSONObject(json)) }
+            runCatching {
+                val o = JSONObject(json)
+                if (sendOverride != null) sendOverride.invoke(o) else core.send(o)
+            }
         }
         // A pointer move or a wheel step (remote.js, viewer.js), many a second: written straight to the
         // socket (Link.sendMove), with no JSON string from the page and no JSONObject to parse and
         // write out again for each one. kind: 0 remote.mm {dx: a, dy: b, smooth}, 1 remote.wh {dx, dy},
         // 2 in.mm {x: a, y: b}.
         @JavascriptInterface fun move(kind: Int, a: Double, b: Double, smooth: Boolean) {
-            core.link.sendMove(kind, a, b, smooth)
+            if (moveOverride != null) moveOverride.invoke(kind, a, b, smooth)
+            else core.link.sendMove(kind, a, b, smooth)
         }
         @JavascriptInterface fun ready() = main.post {
             ready = true
@@ -131,12 +142,12 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
         view.evaluateJavascript("window.tdRecv && window.tdRecv(${m});", null)
     }
 
-    // The soft keyboard for typing on the Mac (viewer.html types what it gets into its hidden field).
+    // The soft keyboard for typing on the target device (viewer.html / remote.html).
     fun keyboard(on: Boolean) = main.post {
         val imm = view.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
         if (on) {
             view.requestFocus()
-            imm.showSoftInput(view, 0)
+            imm.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
         } else imm.hideSoftInputFromWindow(view.windowToken, 0)
     }
 

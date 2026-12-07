@@ -30,7 +30,8 @@
   for (const e of document.querySelectorAll('[data-i18n]')) e.textContent = t(e.dataset.i18n || e.textContent);
   for (const e of document.querySelectorAll('[aria-label]')) e.setAttribute('aria-label', t(e.getAttribute('aria-label')));
   for (const e of document.querySelectorAll('[placeholder]')) e.placeholder = t(e.placeholder);
-  let opts = { mode: 'pad', name: t('the computer'), me: t('this device'), connected: true, os: '', ble: false, speed: 1, tap: true, smooth: true, pad: {}, controls: [], keys: [] };
+  let opts = { mode: 'pad', target: 'pc', name: t('the computer'), me: t('this device'), connected: true, os: '', ble: false, speed: 1, tap: true, smooth: true, pad: {}, controls: [], keys: [] };
+  let devState = null; // target device's dev.state (power, volume, toggles)
   let allowed = null; // the computer's remote.state
   let why = ''; // …and why it doesn't take it now
   let off = false; // …because its Remote is off: Turn on, here
@@ -82,18 +83,22 @@
     const name = opts.name, me = opts.me;
     $('name').textContent = game && opts.bt ? t('Bluetooth gamepad · {name}', { name: opts.btName || t('connected') })
       : `${game ? (real ? t('Gamepad (real)') : t('Gamepad')) : voice ? t('Voice typing') : air ? t('Air mouse') : present ? t('Presentation') : t('Touchpad')} · ${name}`;
+    if ($('kbd')) $('kbd').placeholder = t('Type on {name}…', { name });
+    if ($('b-power')) $('b-power').classList.toggle('warn', !!(devState && devState.ringing));
     if (voice) voiceStatus();
     motionWant(air || present);
     const note = game && opts.bt ? ''
-      : !opts.connected ? t('Not connected to {name}. Connect from TwinDesk’s Overview.', { name })
+      : !opts.connected ? t('Not connected to {name}. Connect from Seam’s Overview.', { name })
       : air && motionNone ? t('This device has no gyroscope, which the air mouse needs. Use the touchpad instead.')
       : present && motionNone ? t('This device has no gyroscope, so Hold to point doesn’t move the pointer. Next and Previous work.')
-      : voice && keyboardOff() ? t('Keyboard is off on {name}: voice typing types there with it. Turn it on in TwinDesk’s Keyboard page there, or here.', { name })
+      : voice && keyboardOff() ? t('Keyboard is off on {name}: voice typing types there with it. Turn it on in Seam’s Keyboard page there, or here.', { name })
       : voice && voiceOk === false ? (voiceWhy || t('Not typing on {name}.', { name }))
       : voice && voiceOk === true ? ''
       : allowed === false && off ? t('Remote is off on {name}.', { name })
-      : allowed === false ? (why || t('{name} doesn’t take input from {me}. On {name}, turn on Remote in TwinDesk.', { name, me }))
-        : allowed === null && (opts.os === 'mac' || opts.os === 'linux') ? t('{name} doesn’t answer the remote: update TwinDesk there.', { name })
+      : allowed === false ? (why || (opts.target === 'peer'
+        ? t('Allow Seam in Accessibility settings on {name} to control it remotely.', { name })
+        : t('{name} doesn’t take input from {me}. On {name}, turn on Remote in Seam.', { name, me })))
+        : allowed === null && (opts.os === 'mac' || opts.os === 'linux') ? t('{name} doesn’t answer the remote: update Seam there.', { name })
           : '';
     $('note-text').textContent = note;
     $('note').hidden = !note;
@@ -134,11 +139,16 @@
 
   window.tdRecv = (m) => {
     if (m.t === 'opts') {
+      const targetChanged = (m.target || 'pc') !== (opts.target || 'pc');
       if ((m.bt === true) !== (opts.bt === true)) releaseAll(); // what's held goes the old way
       opts = { ...opts, ...m };
+      if (targetChanged) buildKeyRows();
       if (m.layout && !layoutIn) { layoutIn = true; layoutApply(m.layout); }
       if (!opts.connected && !opts.bt) { allowed = null; voiceOk = null; releaseAll(); }
       if (opts.bt || !opts.connected) canText = false; // a Bluetooth keyboard has only keys
+    } else if (m.t === 'dev.state') {
+      devState = m;
+      if (!$('power-sheet').hidden) renderPower();
     } else if (m.t === 'remote.state') {
       allowed = m.allowed === true;
       why = typeof m.why === 'string' ? m.why : '';
@@ -162,7 +172,7 @@
   // The touchpad held sideways (or upright again): the activity turns, the page follows.
   $('b-rotate').onclick = () => TD.event('rotate');
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); render(); });
-  window.addEventListener('contextmenu', (e) => { if (e.target !== vbox) e.preventDefault(); }); // the voice box keeps its own (select, paste)
+  window.addEventListener('contextmenu', (e) => { if (e.target !== vbox && e.target !== kbd) e.preventDefault(); }); // typing inputs keep their own (select, paste)
 
   // ---- pointer movement and scrolling: added up and sent once a frame (through Bluetooth, where
   // every message is a round trip on the radio, about 30 times a second) ----
@@ -300,43 +310,283 @@
   holdable($('b-left'), 'Mouse0');
   holdable($('b-right'), 'Mouse1');
 
-  // ---- keys: a strip of the ones a phone keyboard lacks; Ctrl, Alt, Shift and Win stay down for the next key ----
-  const STRIP = [
-    ['Esc', 'Escape'], ['Tab', 'Tab'], ['Ctrl', 'ControlLeft', true], ['Alt', 'AltLeft', true], ['Shift', 'ShiftLeft', true], ['Win', 'MetaLeft', true],
+  // ---- keys: pinned modifiers + core keys on row 1, scrollable shortcuts/nav/F-keys/media on row 2 ----
+  const PC_MODS = [
+    ['Ctrl', 'ControlLeft', true], ['Shift', 'ShiftLeft', true], ['Alt', 'AltLeft', true], ['Win', 'MetaLeft', true],
+    ['⊞', 'MetaLeft', false, 'win-tap'], ['Esc', 'Escape'], ['Tab', 'Tab'], ['⌫', 'Backspace'], ['⏎', 'Enter'],
+  ];
+  const PC_KEYS = [
     ['←', 'ArrowLeft'], ['↑', 'ArrowUp'], ['↓', 'ArrowDown'], ['→', 'ArrowRight'],
-    ['⌫', 'Backspace'], ['Enter', 'Enter'], ['Del', 'Delete'], ['Home', 'Home'], ['End', 'End'], ['PgUp', 'PageUp'], ['PgDn', 'PageDown'], ['F5', 'F5'],
-    ['⏯', 'MediaPlayPause'], ['⏮', 'MediaTrackPrevious'], ['⏭', 'MediaTrackNext'], ['Vol −', 'AudioVolumeDown'], ['Vol +', 'AudioVolumeUp'], ['Mute', 'AudioVolumeMute'],
+    ['Del', 'Delete'], ['Home', 'Home'], ['End', 'End'], ['PgUp', 'PageUp'], ['PgDn', 'PageDown'],
+    ['Copy', ['ControlLeft', 'KeyC']], ['Paste', ['ControlLeft', 'KeyV']], ['Cut', ['ControlLeft', 'KeyX']],
+    ['Undo', ['ControlLeft', 'KeyZ']], ['All', ['ControlLeft', 'KeyA']],
+    ['Alt+Tab', ['AltLeft', 'Tab']], ['Desktop', ['MetaLeft', 'KeyD']], ['Close', ['AltLeft', 'F4']],
+    ['Task Mgr', ['ControlLeft', 'ShiftLeft', 'Escape']], ['Lock', ['MetaLeft', 'KeyL']],
+    ['F1', 'F1'], ['F2', 'F2'], ['F3', 'F3'], ['F4', 'F4'], ['F5', 'F5'], ['F6', 'F6'],
+    ['F7', 'F7'], ['F8', 'F8'], ['F9', 'F9'], ['F10', 'F10'], ['F11', 'F11'], ['F12', 'F12'],
+    ['⏯', 'MediaPlayPause'], ['⏮', 'MediaTrackPrevious'], ['⏭', 'MediaTrackNext'],
+    ['Vol −', 'AudioVolumeDown'], ['Vol +', 'AudioVolumeUp'], ['Mute', 'AudioVolumeMute'],
+  ];
+  const PEER_MODS = [
+    ['◀', 'nav:back'], ['●', 'nav:home'], ['▢', 'nav:recents'], ['🔔', 'nav:notifs'],
+    ['Ctrl', 'ControlLeft', true], ['Shift', 'ShiftLeft', true], ['⌫', 'Backspace'], ['⏎', 'Enter'],
+  ];
+  const PEER_KEYS = [
+    ['←', 'ArrowLeft'], ['↑', 'ArrowUp'], ['↓', 'ArrowDown'], ['→', 'ArrowRight'],
+    ['Copy', ['ControlLeft', 'KeyC']], ['Paste', ['ControlLeft', 'KeyV']], ['Cut', ['ControlLeft', 'KeyX']], ['All', ['ControlLeft', 'KeyA']],
+    ['Esc', 'Escape'], ['Tab', 'Tab'], ['Del', 'Delete'], ['Home', 'Home'], ['End', 'End'],
+    ['⏯', 'MediaPlayPause'], ['Vol −', 'AudioVolumeDown'], ['Vol +', 'AudioVolumeUp'], ['🔒 Lock', 'nav:lock'],
   ];
   const mods = new Map(); // code -> its button, while it's held for the next key
   function dropMods() {
     for (const [code, b] of mods) { press(code, false); b.classList.remove('on'); }
     mods.clear();
   }
-  for (const [label, code, mod] of STRIP) {
+  function sendCombo(codes) {
+    for (let i = 0; i < codes.length - 1; i++) press(codes[i], true);
+    tapKey(codes[codes.length - 1]);
+    for (let i = codes.length - 2; i >= 0; i--) press(codes[i], false);
+    dropMods();
+  }
+  function makeKeyBtn(def) {
+    const [label, action, isMod, cls] = def;
     const b = document.createElement('button');
+    b.type = 'button';
     b.textContent = label;
-    b.addEventListener('pointerdown', (e) => e.preventDefault()); // the soft keyboard stays up
+    if (cls) b.className = cls;
+    b.addEventListener('pointerdown', (e) => e.preventDefault()); // keep soft keyboard open
     b.addEventListener('click', () => {
       tick();
-      if (!mod) { tapKey(code); return dropMods(); }
-      if (mods.has(code)) { mods.delete(code); b.classList.remove('on'); press(code, false); }
-      else { mods.set(code, b); b.classList.add('on'); press(code, true); }
+      if (Array.isArray(action)) return sendCombo(action);
+      if (typeof action === 'string' && action.startsWith('nav:')) {
+        send({ t: 'remote.nav', action: action.slice(4) });
+        return dropMods();
+      }
+      if (!isMod) { tapKey(action); return dropMods(); }
+      if (mods.has(action)) { mods.delete(action); b.classList.remove('on'); press(action, false); }
+      else { mods.set(action, b); b.classList.add('on'); press(action, true); }
     });
-    $('keys').append(b);
+    return b;
   }
+  function buildKeyRows() {
+    dropMods();
+    const isPeer = opts.target === 'peer';
+    const modRow = $('mods');
+    const keyRow = $('keys');
+    modRow.textContent = '';
+    keyRow.textContent = '';
+    for (const d of (isPeer ? PEER_MODS : PC_MODS)) modRow.append(makeKeyBtn(d));
+    for (const d of (isPeer ? PEER_KEYS : PC_KEYS)) keyRow.append(makeKeyBtn(d));
+  }
+  buildKeyRows();
 
-  // The soft keyboard: characters, as the keys that type them (US layout); a modifier held from
-  // the strip goes with the next one (Ctrl + c). Characters no key types (Cyrillic, accents, emoji)
-  // go as they are (remote.text), where the computer takes them; elsewhere they don't go.
-  const kbd = $('kbd');
-  let kbdOn = false;
-  $('b-kbd').addEventListener('pointerdown', (e) => e.preventDefault());
-  $('b-kbd').onclick = () => {
-    kbdOn = !kbdOn;
-    $('b-kbd').classList.toggle('on', kbdOn);
-    if (kbdOn) { kbd.value = ''; sent = ''; kbd.focus(); TD.event('keyboard'); } else { kbd.blur(); TD.event('keyboardOff'); }
+  // ---- Power & device controls sheet ----
+  let confirmAct = null;
+  let confirmTimer = null;
+  function clearConfirm() {
+    confirmAct = null;
+    if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
+  }
+  function sendDev(cmd, extra = {}) {
+    send({ t: 'dev.do', do: cmd, ...extra });
+    if (devState && (cmd === 'ring' || cmd === 'ringStop')) {
+      devState = { ...devState, ringing: cmd === 'ring' };
+      renderPower();
+      render();
+    }
+  }
+  function renderPower() {
+    const isPeer = opts.target === 'peer';
+    const st = devState || {};
+    const can = st.can || {};
+    const qs = st.qs || {};
+    $('power-title').textContent = t('{name} · Power & controls', { name: opts.name });
+    const actions = $('power-actions');
+    const toggles = $('power-toggles');
+    const volBox = $('power-vol');
+    const ringerBox = $('power-ringer');
+    const pNote = $('power-note');
+    actions.textContent = '';
+    toggles.textContent = '';
+    ringerBox.textContent = '';
+
+    const addBtn = (parent, label, cls, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      if (cls) b.className = cls;
+      b.onclick = () => { tick(); onClick(); };
+      parent.append(b);
+    };
+    const ringing = st.ringing === true;
+    const addConfirmBtn = (act, label, confirmLabel) => {
+      const isArmed = confirmAct === act;
+      addBtn(actions, isArmed ? confirmLabel : label, isArmed ? 'confirm' : 'danger', () => {
+        if (confirmAct === act) {
+          clearConfirm();
+          sendDev(act);
+          $('power-sheet').hidden = true;
+        } else {
+          clearConfirm();
+          confirmAct = act;
+          confirmTimer = setTimeout(() => { clearConfirm(); renderPower(); }, 4000);
+          renderPower();
+        }
+      });
+    };
+
+    if (!isPeer) {
+      pNote.hidden = true;
+      addBtn(actions, '🔒 ' + t('Lock'), '', () => { sendDev('lock'); $('power-sheet').hidden = true; });
+      if (can.sleep !== false) addBtn(actions, '🌙 ' + t('Sleep'), '', () => { sendDev('sleep'); $('power-sheet').hidden = true; });
+      addConfirmBtn('restart', '🔄 ' + t('Restart'), t('Tap again to restart'));
+      addConfirmBtn('shutdown', '⏻ ' + t('Shut down'), t('Tap again to shut down'));
+      addBtn(actions, ringing ? '🔕 ' + t('Stop ringing') : '🔔 ' + t('Ring'), ringing ? 'on' : '', () => sendDev(ringing ? 'ringStop' : 'ring'));
+      if (can.dnd && typeof st.dnd === 'boolean') {
+        addBtn(toggles, '🔕 ' + t('Do not disturb'), st.dnd ? 'on' : '', () => {
+          const next = !st.dnd;
+          devState = { ...st, dnd: next };
+          sendDev('dnd', { on: next });
+          renderPower();
+        });
+      }
+      if (can.bluetooth && typeof st.bluetooth === 'boolean') {
+        addBtn(toggles, 'ᛒ ' + t('Bluetooth'), st.bluetooth ? 'on' : '', () => {
+          const next = !st.bluetooth;
+          devState = { ...st, bluetooth: next };
+          sendDev('bluetooth', { on: next });
+          renderPower();
+        });
+      }
+      const hasVol = typeof st.volume === 'number';
+      volBox.hidden = false;
+      const pct = hasVol ? Math.round(st.volume * 100) : Number($('power-vol-slider').value || 50);
+      $('power-vol-slider').value = String(pct);
+      $('power-vol-val').textContent = `${pct}%`;
+      ringerBox.hidden = true;
+    } else {
+      const needAcc = allowed === false;
+      pNote.hidden = !needAcc;
+      if (needAcc) pNote.textContent = t('Turn on Seam in Accessibility settings on {name} for Lock and Touchpad.', { name: opts.name });
+      addBtn(actions, '🔒 ' + t('Lock'), '', () => { sendDev('lock'); $('power-sheet').hidden = true; });
+      addBtn(actions, ringing ? '🔕 ' + t('Stop ringing') : '🔔 ' + t('Ring'), ringing ? 'on' : '', () => sendDev(ringing ? 'ringStop' : 'ring'));
+      if (typeof qs.torch === 'boolean') {
+        addBtn(toggles, '🔦 ' + t('Torch'), qs.torch ? 'on' : '', () => {
+          qs.torch = !qs.torch;
+          sendDev('qs', { id: 'torch', on: qs.torch });
+          renderPower();
+        });
+      }
+      if (typeof qs.dnd === 'boolean') {
+        addBtn(toggles, '🔕 ' + t('Do not disturb'), qs.dnd ? 'on' : '', () => {
+          qs.dnd = !qs.dnd;
+          sendDev('qs', { id: 'dnd', on: qs.dnd });
+          renderPower();
+        });
+      }
+      if (typeof qs.rotate === 'boolean') {
+        addBtn(toggles, '↻ ' + t('Auto-rotate'), qs.rotate ? 'on' : '', () => {
+          qs.rotate = !qs.rotate;
+          sendDev('qs', { id: 'rotate', on: qs.rotate });
+          renderPower();
+        });
+      }
+      volBox.hidden = typeof qs.volume !== 'number';
+      if (!volBox.hidden) {
+        const pct = Math.round(qs.volume * 100);
+        $('power-vol-slider').value = String(pct);
+        $('power-vol-val').textContent = `${pct}%`;
+      }
+      ringerBox.hidden = !qs.ringer;
+      if (!ringerBox.hidden) {
+        for (const [m, lbl] of [['ring', t('Ring')], ['vibrate', t('Vibrate')], ['silent', t('Silent')]]) {
+          addBtn(ringerBox, lbl, qs.ringer === m ? 'on' : '', () => {
+            qs.ringer = m;
+            sendDev('ringer', { mode: m });
+            renderPower();
+          });
+        }
+      }
+    }
+  }
+  $('b-power').onclick = () => {
+    tick();
+    clearConfirm();
+    renderPower();
+    $('power-sheet').hidden = false;
   };
-  kbd.addEventListener('blur', () => { kbdOn = false; $('b-kbd').classList.remove('on'); });
+  $('power-done').onclick = () => { clearConfirm(); $('power-sheet').hidden = true; };
+  $('power-sheet').addEventListener('click', (e) => { if (e.target === $('power-sheet')) { clearConfirm(); $('power-sheet').hidden = true; } });
+  let volTimer = null;
+  $('power-vol-slider').addEventListener('input', (e) => {
+    const pct = Number(e.target.value);
+    $('power-vol-val').textContent = `${pct}%`;
+    clearTimeout(volTimer);
+    volTimer = setTimeout(() => {
+      const level = Math.max(0, Math.min(1, pct / 100));
+      if (opts.target === 'peer') sendDev('volume', { level, stream: 'media' });
+      else sendDev('volume', { level });
+    }, 60);
+  });
+  $('power-mute').onclick = () => {
+    tick();
+    if (opts.target === 'peer') {
+      $('power-vol-slider').value = '0';
+      $('power-vol-val').textContent = '0%';
+      sendDev('volume', { level: 0, stream: 'media' });
+    } else {
+      tapKey('AudioVolumeMute');
+    }
+  };
+
+  // Visible typing bar (#kbd-bar + #kbd): a real on-screen input guarantees Samsung Keyboard and
+  // Gboard open reliably, stay focused, and send Backspace/Enter/autocorrect cleanly.
+  const kbd = $('kbd');
+  const kbdBar = $('kbd-bar');
+  let kbdOn = false;
+  function setKbd(on) {
+    kbdOn = !!on;
+    $('b-kbd').classList.toggle('on', kbdOn);
+    kbdBar.hidden = !kbdOn;
+    if (kbdOn) {
+      kbd.value = '';
+      sent = '';
+      composing = false;
+      kbd.focus();
+      TD.event('keyboard');
+      setTimeout(() => { if (kbdOn) kbd.focus(); }, 70);
+    } else {
+      kbd.blur();
+      TD.event('keyboardOff');
+    }
+  }
+  $('b-kbd').addEventListener('pointerdown', (e) => e.preventDefault());
+  $('b-kbd').onclick = () => { tick(); setKbd(!kbdOn); };
+  $('kbd-hide').addEventListener('pointerdown', (e) => e.preventDefault());
+  $('kbd-hide').onclick = () => { tick(); setKbd(false); };
+  $('kbd-bs').addEventListener('pointerdown', (e) => e.preventDefault());
+  $('kbd-bs').onclick = () => {
+    tick();
+    if (kbd.value.length > 0) {
+      kbd.value = kbd.value.slice(0, -1);
+      sync();
+    } else {
+      type('Backspace', false);
+    }
+    kbd.focus();
+  };
+  $('kbd-enter').addEventListener('pointerdown', (e) => e.preventDefault());
+  $('kbd-enter').onclick = () => {
+    tick();
+    sync();
+    type('Enter', false);
+    kbd.value = '';
+    sent = '';
+    kbd.focus();
+  };
+  kbd.addEventListener('focus', () => {
+    if (!kbdOn) { kbdOn = true; $('b-kbd').classList.add('on'); kbdBar.hidden = false; }
+  });
   const SHIFTED = '~!@#$%^&*()_+{}|:"<>?';
   const PLAIN = '`1234567890-=[]\\;\',./';
   const CODES = ['Backquote', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash'];
@@ -357,13 +607,12 @@
     if (shift) press('ShiftLeft', false);
     dropMods();
   }
-  // The soft keyboard composes in the field (Gboard, Samsung Keyboard: "h", "he", "hel", then
-  // autocorrect), and composing can't be prevented: what's sent is the difference between the field
-  // and what was sent before (Backspaces for what went, then what came), and the field is emptied
-  // once nothing is being composed.
+  // Diff kbd.value against what was already sent so IME composition, swipe typing, and autocorrect
+  // work smoothly without breaking Samsung Keyboard or Gboard buffers.
   let sent = '';
   let composing = false;
-  const asText = (ch) => canText && !keyFor(ch) && !/\p{Cc}/u.test(ch);
+  let settleTimer = null;
+  const asText = (ch) => (canText || opts.target === 'peer') && !keyFor(ch) && !/\p{Cc}/u.test(ch);
   function sync() {
     const v = kbd.value;
     let i = 0;
@@ -372,26 +621,56 @@
     while (i > 0 && (low(v[i]) || low(sent[i]))) i--; // not inside a surrogate pair (emoji)
     for (const ch of sent.slice(i)) if (keyFor(ch) || asText(ch)) type('Backspace', false);
     let text = '';
-    const flush = () => {
+    const flushText = () => {
       if (text) send({ t: 'remote.text', text });
       text = '';
     };
     for (const ch of v.slice(i)) {
       const k = keyFor(ch);
       if (k) {
-        flush();
+        flushText();
         type(k.code, k.shift);
       } else if (asText(ch)) text += ch;
     }
-    flush();
+    flushText();
     if ([...v.slice(i)].some(asText)) dropMods(); // a strip modifier goes with the next one only
     sent = v;
   }
   function settle() {
-    setTimeout(() => { if (!composing) { kbd.value = ''; sent = ''; } }, 0);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      if (!composing && kbd.value === sent && (sent.endsWith(' ') || sent.length >= 24)) {
+        kbd.value = '';
+        sent = '';
+      }
+    }, 120);
   }
-  kbd.addEventListener('compositionstart', () => { composing = true; });
+  kbd.addEventListener('compositionstart', () => { composing = true; clearTimeout(settleTimer); });
   kbd.addEventListener('compositionend', () => { composing = false; sync(); settle(); });
+  kbd.addEventListener('beforeinput', (e) => {
+    if (e.inputType === 'deleteContentBackward' && kbd.value === '') {
+      e.preventDefault();
+      type('Backspace', false);
+    } else if (e.inputType === 'insertLineBreak') {
+      e.preventDefault();
+      sync();
+      type('Enter', false);
+      kbd.value = '';
+      sent = '';
+    }
+  });
+  kbd.addEventListener('keydown', (e) => {
+    if ((e.key === 'Backspace' || e.keyCode === 8) && !kbd.value) {
+      e.preventDefault();
+      type('Backspace', false);
+    } else if (e.key === 'Enter' || e.keyCode === 13) {
+      e.preventDefault();
+      sync();
+      type('Enter', false);
+      kbd.value = '';
+      sent = '';
+    }
+  });
   kbd.addEventListener('input', (e) => {
     sync();
     if (!e.isComposing && !composing) settle();
@@ -463,17 +742,16 @@
   // Opened (the Overview's Voice typing): the box takes the keyboard straight away.
   setTimeout(() => { if (opts.mode === 'voice') { vbox.focus(); TD.event('keyboard'); } }, 250);
 
-  // A hardware keyboard on the phone (and the soft keyboard's Backspace or Enter on an empty field):
-  // its keys as they are; the field doesn't change, so nothing is sent twice.
+  // A hardware keyboard on the phone (outside visible text boxes): its keys as they are.
   const keyCode = (e) => e.code || ({ Backspace: 'Backspace', Enter: 'Enter' })[e.key] || '';
   window.addEventListener('keydown', (e) => {
-    if (editing || e.target === vbox) return; // typing a button's label (Edit), or into the voice box (its own changes go)
+    if (editing || e.target === vbox || e.target === kbd) return;
     if (!keyCode(e) || e.keyCode === 229 || e.isComposing || e.repeat) return; // composing: see input
     e.preventDefault();
     press(keyCode(e), true);
   });
   window.addEventListener('keyup', (e) => {
-    if (editing || e.target === vbox) return; // typing a button's label (Edit), or into the voice box
+    if (editing || e.target === vbox || e.target === kbd) return;
     if (!keyCode(e) || e.keyCode === 229 || e.isComposing) return;
     e.preventDefault();
     press(keyCode(e), false);

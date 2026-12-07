@@ -82,12 +82,12 @@ class DevLocal {
   }
 
   _caps() {
-    if (this.os === 'win32') return { ring: true, lock: true, sleep: true, bluetooth: true, dnd: true, volume: true };
-    if (this.os === 'darwin') return { ring: true, lock: true, sleep: true, bluetooth: which('blueutil') || fs.existsSync('/opt/homebrew/bin/blueutil') || fs.existsSync('/usr/local/bin/blueutil'), dnd: false, volume: true };
+    if (this.os === 'win32') return { ring: true, lock: true, sleep: true, restart: true, shutdown: true, bluetooth: true, dnd: true, volume: true };
+    if (this.os === 'darwin') return { ring: true, lock: true, sleep: true, restart: true, shutdown: true, bluetooth: which('blueutil') || fs.existsSync('/opt/homebrew/bin/blueutil') || fs.existsSync('/usr/local/bin/blueutil'), dnd: false, volume: true };
     const gnome = /GNOME|Unity|Pantheon|Budgie/i.test(process.env.XDG_CURRENT_DESKTOP || '') && which('gsettings');
     return {
       ring: which('paplay') || which('pw-play') || which('canberra-gtk-play'),
-      lock: which('loginctl'), sleep: which('systemctl'), bluetooth: which('bluetoothctl'),
+      lock: which('loginctl'), sleep: which('systemctl'), restart: which('systemctl'), shutdown: which('systemctl'), bluetooth: which('bluetoothctl'),
       dnd: !!gnome, volume: which('wpctl') || which('pactl'),
     };
   }
@@ -211,6 +211,8 @@ $o | ConvertTo-Json -Compress`, 15000);
         if (this.os === 'win32') return ps("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)");
         if (this.os === 'darwin') return run('pmset', ['sleepnow']);
         return run('systemctl', ['suspend']);
+      case 'restart': return this.power('restart');
+      case 'shutdown': return this.power('shutdown');
       case 'bluetooth': {
         const on = !!c.on;
         if (this.os === 'win32') return ps(`${WIN_BT}; if ($bt) { Await ($bt.SetStateAsync([Windows.Devices.Radios.RadioState]::${on ? 'On' : 'Off'})) ([Windows.Devices.Radios.RadioAccessStatus]) | Out-Null }`, 15000);
@@ -283,8 +285,8 @@ $o | ConvertTo-Json -Compress`, 15000);
   async power(act) {
     this._ring(false);
     if (this.os === 'win32') {
-      if (act === 'restart') return run('shutdown.exe', ['/r', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: restart asked from a mesh manager']);
-      if (act === 'shutdown') return run('shutdown.exe', ['/s', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: shut down asked from a mesh manager']);
+      if (act === 'restart') return run('shutdown.exe', ['/r', '/t', '5', '/d', 'p:0:0', '/c', 'Seam: restart requested from a paired device']);
+      if (act === 'shutdown') return run('shutdown.exe', ['/s', '/t', '5', '/d', 'p:0:0', '/c', 'Seam: shut down requested from a paired device']);
       return null;
     }
     if (this.os === 'darwin') {

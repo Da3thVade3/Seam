@@ -10,6 +10,7 @@
 <body>
   <header id="top">
     <span id="name" data-i18n>Remote</span>
+    <button id="b-power" class="pad-only" aria-label="Power and controls">⚡</button>
     <button id="b-rotate" class="pad-only" aria-label="Rotate" data-i18n>Rotate</button>
     <button id="b-kbd" class="pad-only" aria-label="Keyboard" data-i18n>Keyboard</button>
     <button id="b-map" class="game-only" aria-label="Keys" data-i18n>Keys</button>
@@ -21,6 +22,13 @@
 
   <!-- Touchpad and keyboard -->
   <section id="pad-view" class="pad-only">
+    <div id="kbd-bar" hidden>
+      <input id="kbd" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" placeholder="Type here…">
+      <button id="kbd-bs" type="button" aria-label="Backspace">⌫</button>
+      <button id="kbd-enter" type="button" aria-label="Enter">⏎</button>
+      <button id="kbd-hide" type="button" aria-label="Hide keyboard">⌄</button>
+    </div>
+    <div id="mods"></div>
     <div id="keys"></div>
     <div id="pad"><span><span data-i18n>Slide to move · tap to click · hold to right click</span><br><span data-i18n>two fingers to scroll · two-finger tap to right click</span></span></div>
     <div id="clicks">
@@ -28,6 +36,30 @@
       <button id="b-right" data-i18n>Right click</button>
     </div>
   </section>
+
+  <!-- Power & device controls sheet (Touchpad) -->
+  <div id="power-sheet" class="pad-only" hidden>
+    <div id="power-card">
+      <header>
+        <b id="power-title" data-i18n>Power &amp; controls</b>
+        <button id="power-done" type="button" data-i18n>Done</button>
+      </header>
+      <div id="power-note" hidden></div>
+      <div id="power-actions" class="p-grid"></div>
+      <div id="power-toggles" class="p-grid"></div>
+      <div id="power-vol" hidden>
+        <div class="p-vol-head">
+          <span data-i18n>Volume</span>
+          <span id="power-vol-val">50%</span>
+        </div>
+        <div class="p-vol-row">
+          <input id="power-vol-slider" type="range" min="0" max="100" step="1" value="50">
+          <button id="power-mute" type="button" data-i18n>Mute</button>
+        </div>
+      </div>
+      <div id="power-ringer" class="p-seg" hidden></div>
+    </div>
+  </div>
 
   <!-- Voice typing: the phone's own keyboard dictation (Gboard's microphone, iOS Dictation) types
        into this box, and what it types goes to the computer as it appears (remote.js, voiceSync). -->
@@ -124,7 +156,6 @@
   </section>
   <div id="motion-ask" hidden><p id="motion-ask-text"></p><button id="motion-ok" data-i18n>Allow motion</button></div>
 
-  <textarea id="kbd" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
   <script src="remote.js"></script>
 </body>
 </html>

@@ -159,6 +159,75 @@ fun AndroidSection(core: Core, v: Int) {
     }
 }
 
+// Device controls for a connected Android peer (Phone ↔ Tablet): Ring, Lock, Torch, DND, Auto-rotate, Ringer, Volume, and Remote Touchpad.
+@Composable
+fun PeerControlsCard(core: Core, peer: Peer, v: Int) {
+    @Suppress("UNUSED_EXPRESSION") v
+    val ctx = LocalContext.current
+    val name = peer.peerName.ifEmpty { tr("Android device") }
+    val st = peer.peerDev
+    val qs = st?.optJSONObject("qs")
+    val ringing = st?.optBoolean("ringing") == true
+    MacCard(tr("{name} controls", "name" to name)) {
+        @Suppress("UNUSED_EXPRESSION") v
+        if (peer.can("remote")) {
+            MacRow(tr("Touchpad & keyboard"), tr("Control {name} with pointer, keyboard, Back/Home/Recents & shortcuts", "name" to name), first = true) {
+                PButton(tr("Open"), true) {
+                    ctx.startActivity(Intent(ctx, RemoteActivity::class.java).putExtra("mode", "pad").putExtra("target", "peer"))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { peer.peerDo(if (ringing) "ringStop" else "ring") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(50),
+                elevation = null,
+                colors = ButtonDefaults.buttonColors(containerColor = pal.chip, contentColor = if (ringing) pal.bad else pal.text),
+            ) { Text(if (ringing) tr("Stop") else tr("Ring"), maxLines = 1) }
+            Button(
+                onClick = { peer.peerDo("lock") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(50),
+                elevation = null,
+                colors = ButtonDefaults.buttonColors(containerColor = pal.chip, contentColor = pal.text),
+            ) { Text(tr("Lock"), maxLines = 1) }
+            if (peer.can("screen")) {
+                Button(
+                    onClick = { PeerScreen.view(peer, ctx) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(50),
+                    elevation = null,
+                    colors = ButtonDefaults.buttonColors(containerColor = pal.chip, contentColor = pal.text),
+                ) { Text(tr("Screen"), maxLines = 1) }
+            }
+        }
+        if (qs != null) {
+            if (qs.has("torch")) SwitchRow(tr("Torch"), tr("On {name}", "name" to name), qs.optBoolean("torch")) { peer.peerDo("qs", "id" to "torch", "on" to it) }
+            if (qs.has("dnd")) SwitchRow(tr("Do not disturb"), tr("On {name}", "name" to name), qs.optBoolean("dnd")) { peer.peerDo("qs", "id" to "dnd", "on" to it) }
+            if (qs.has("rotate")) SwitchRow(tr("Auto-rotate"), tr("On {name}", "name" to name), qs.optBoolean("rotate")) { peer.peerDo("qs", "id" to "rotate", "on" to it) }
+            val ringer = qs.optString("ringer")
+            if (ringer.isNotEmpty()) {
+                MacRow(tr("Ringer"), tr("On {name}", "name" to name)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for ((m, lbl) in listOf("ring" to tr("Ring"), "vibrate" to tr("Vibrate"), "silent" to tr("Silent"))) {
+                            PButton(lbl, primary = ringer == m) { peer.peerDo("ringer", "mode" to m) }
+                        }
+                    }
+                }
+            }
+            if (qs.has("volume")) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(tr("Media volume"), color = pal.text, fontSize = 15.sp)
+                    MacSlider(qs.optDouble("volume").toFloat(), 0f..1f, 0, { "${(it * 100).toInt()}%" }) {
+                        peer.peerDo("volume", "level" to it.toDouble(), "stream" to "media")
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---- the pages while a phone holds the session (MainActivity's tabs by name) ----
 
 @Composable
@@ -174,14 +243,18 @@ fun PeerPage(core: Core, v: Int, tab: String) {
         "Overview" -> {
             PageHead(name, listOfNotNull(tr("Connected"), peer.peerModel.ifEmpty { null }).joinToString(" · "))
             peer.busyLine?.let { Note(it) }
+            if (peer.can("dev") || peer.can("remote")) PeerControlsCard(core, peer, v)
             MacCard(name, action = { TextButton(onClick = { peer.disconnect() }) { Text(tr("Disconnect"), color = pal.bad, fontSize = 14.sp) } }) {
                 var first = true
                 val row = @Composable { label: String, hint: String, button: String, go: () -> Unit ->
                     MacRow(label, hint, first) { PButton(button, first) { go() } }
                     first = false
                 }
-                if (peer.can("files")) row(tr("Send files"), tr("Saved in Downloads › TwinDesk on {name}", "name" to name), tr("Choose…")) { pick.launch("*/*") }
-                if (peer.can("screen")) row(tr("Screen"), tr("View {name}’s screen on this phone", "name" to name), tr("View")) { PeerScreen.view(peer, ctx) }
+                if (peer.can("remote")) row(tr("Remote control"), tr("Touchpad, keyboard & nav keys for {name}", "name" to name), tr("Open")) {
+                    ctx.startActivity(Intent(ctx, RemoteActivity::class.java).putExtra("mode", "pad").putExtra("target", "peer"))
+                }
+                if (peer.can("files")) row(tr("Send files"), tr("Saved in Downloads › Seam on {name}", "name" to name), tr("Choose…")) { pick.launch("*/*") }
+                if (peer.can("screen")) row(tr("Screen"), tr("View and control {name}’s screen here", "name" to name), tr("View")) { PeerScreen.view(peer, ctx) }
                 if (peer.can("messages")) row(tr("Messages"), tr("Text messages on {name}", "name" to name), tr("Open")) { PeerActivity.open(ctx, "messages") }
                 if (peer.can("photos")) row(tr("Photos"), tr("{name}’s photos and videos", "name" to name), tr("Open")) { PeerActivity.open(ctx, "photos") }
                 if (peer.can("fs")) row(tr("Files on {name}", "name" to name), tr("Browse its storage"), tr("Open")) { PeerActivity.open(ctx, "files") }
@@ -192,6 +265,37 @@ fun PeerPage(core: Core, v: Int, tab: String) {
                 if (peer.can("clip")) { SwitchRow(tr("Clipboard"), tr("Copy on one phone, paste on the other"), peer.clipOn, first = true) { peer.setClipOn(it) }; first = false }
                 if (peer.can("notifs")) { SwitchRow(tr("Notifications"), tr("Show each phone’s notifications on the other"), peer.notifsOn, first = first) { peer.setNotifsOn(it) }; first = false }
                 if (peer.can("sound")) SwitchRow(tr("Sound"), tr("Play audio from one device on the other."), peer.shareSound, first = first) { peer.setShareSound(it) }
+            }
+        }
+        "Remote" -> {
+            val r = core.remote
+            val openPeer = { mode: String ->
+                ctx.startActivity(Intent(ctx, RemoteActivity::class.java).putExtra("mode", mode).putExtra("target", "peer"))
+            }
+            PageHead(tr("Remote"), tr("Control {name} using this device’s touchpad, keyboard, voice typing, and power/media controls.", "name" to name))
+            if (!core.input.on) {
+                Note(tr("To also let {name} control THIS device, enable Seam in Accessibility settings.", "name" to name))
+                Row(Modifier.padding(bottom = 12.dp)) { PButton(tr("Accessibility settings")) { core.input.openSettings() } }
+            }
+            MacCard {
+                MacRow(tr("Touchpad and keyboard"), tr("Move a pointer on {name}, tap to click, scroll with two fingers, type, and use Back/Home/Recents & device controls.", "name" to name), first = true) {
+                    PButton(tr("Open"), true) { openPeer("pad") }
+                }
+                MacRow(tr("Voice typing"), tr("Dictate with your keyboard’s microphone straight into {name}.", "name" to name)) {
+                    PButton(tr("Open")) { openPeer("voice") }
+                }
+                if (peer.can("screen")) {
+                    MacRow(tr("Control on live screen"), tr("View {name}’s screen and tap, swipe, and navigate directly on it.", "name" to name)) {
+                        PButton(tr("View")) { PeerScreen.view(peer, ctx) }
+                    }
+                }
+            }
+            MacCard(tr("Touchpad")) {
+                @Suppress("UNUSED_EXPRESSION") v
+                MacRow(tr("Pointer speed"), "", first = true) {
+                    MacSlider(r.speed, 0.3f..3f, 0, { "%.1f×".format(java.util.Locale.ROOT, it) }) { r.setSpeed(it) }
+                }
+                SwitchRow(tr("Tap to click"), tr("Tap to click. When off, use the click buttons."), r.tapClick) { r.setTapClick(it) }
             }
         }
         "Screen" -> {

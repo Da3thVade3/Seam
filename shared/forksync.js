@@ -448,7 +448,7 @@ async function applyLocal({ repo: preferred, installDir } = {}) {
     "  }",
     "}",
     "$srcPkg = Join-Path $src 'windows\\package.json'; $dstPkg = Join-Path $dst 'package.json'",
-    "if ((Test-Path $srcPkg) -and (Test-Path $dstPkg)) { $sp = Get-Content $srcPkg -Raw | ConvertFrom-Json; $p = Get-Content $dstPkg -Raw | ConvertFrom-Json; if ($sp.version) { $p.version = $sp.version }; if ($sp.displayVersion) { $p | Add-Member -NotePropertyName displayVersion -NotePropertyValue $sp.displayVersion -Force }; $p | ConvertTo-Json -Depth 10 | Set-Content $dstPkg -Encoding UTF8 }",
+    "if ((Test-Path $srcPkg) -and (Test-Path $dstPkg)) { $sp = Get-Content $srcPkg -Raw | ConvertFrom-Json; $p = Get-Content $dstPkg -Raw | ConvertFrom-Json; if ($sp.version) { $p.version = $sp.version }; if ($sp.displayVersion) { $p | Add-Member -NotePropertyName displayVersion -NotePropertyValue $sp.displayVersion -Force }; [System.IO.File]::WriteAllText($dstPkg, ($p | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false))) }",
     `Start-Process -FilePath 'explorer.exe' -ArgumentList '${exePath.replace(/'/g, "''")}'`,
   ].join('\r\n');
   fs.writeFileSync(scriptPath, ps, 'utf8');

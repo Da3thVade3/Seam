@@ -92,3 +92,53 @@ test('Android Kotlin wires IME insets for pad mode, peer remote input, and peer 
   assert.ok(mainKt.includes('can.optBoolean("restart")'));
   assert.ok(mainKt.includes('can.optBoolean("shutdown")'));
 });
+
+test('UhidMouse builds valid 7-byte HID reports, accumulates fractions, and destroys cleanly', () => {
+  const { UhidMouse, getUhidMouse, DESCRIPTOR, ID } = require('../uhidmouse.js');
+  assert.equal(ID, 2);
+  assert.ok(Buffer.isBuffer(DESCRIPTOR) && DESCRIPTOR.length > 50);
+
+  const created = [];
+  const inputs = [];
+  const destroyed = [];
+  const ctl = {
+    uhidCreate: (...a) => created.push(a),
+    uhidInput: (id, buf) => inputs.push([id, Buffer.from(buf)]),
+    uhidDestroy: (id) => destroyed.push(id),
+  };
+
+  const m = getUhidMouse(ctl, true);
+  assert.ok(m instanceof UhidMouse);
+
+  // Fractional deltas accumulate cleanly before sending
+  m.move(0.4, -0.4);
+  assert.equal(inputs.length, 0);
+  m.move(0.7, -0.7);
+  assert.equal(created.length, 1);
+  assert.equal(inputs.length, 1);
+  assert.equal(inputs[0][1].length, 7);
+  assert.equal(inputs[0][1].readInt16LE(1), 1);
+  assert.equal(inputs[0][1].readInt16LE(3), -1);
+
+  // Buttons (left = 0x01, right = 0x02) + release
+  m.button(0, true);
+  m.button(1, true);
+  assert.equal(inputs[inputs.length - 1][1][0], 0x03);
+  m.release();
+  assert.equal(inputs[inputs.length - 1][1][0], 0x00);
+
+  // Wheel (vertical + horizontal)
+  m.wheel(2, -3);
+  assert.equal(inputs[inputs.length - 1][1].readInt8(5), -3);
+  assert.equal(inputs[inputs.length - 1][1].readInt8(6), 2);
+
+  // Toggling off destroys the UHID mouse
+  assert.equal(getUhidMouse(ctl, false), null);
+  assert.deepEqual(destroyed, [2]);
+
+  // Fallback Pointer.kt uses crisp white One UI style cursor instead of solid black
+  const pointerKt = fs.readFileSync(path.join(ROOT, 'android/app/src/main/java/com/twindesk/android/Pointer.kt'), 'utf8');
+  assert.ok(pointerKt.includes('color = Color.WHITE'));
+  assert.ok(pointerKt.includes('setShadowLayer'));
+});
+

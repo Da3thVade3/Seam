@@ -27,6 +27,7 @@ const { Session, ACTION } = require('../scrcpy');
 const { KeyState, ANDROID } = require('../android-keys');
 const chat = require('../../shared/phonechat.js');
 const { uhidKey } = require('../../shared/uhidkbd.js');
+const { getUhidMouse } = require('../../shared/uhidmouse.js');
 const { PhoneInput } = require('../../shared/phoneinput.js');
 const Modes = require('../../shared/phonemodes.js');
 const { NativeScreen } = require('../../shared/nativescreen.js');
@@ -780,8 +781,14 @@ class PhoneBridge extends EventEmitter {
     this.emit('change');
   }
 
-  // The pointer is where we say; the app draws it there.
+  _uhidMouse() {
+    const on = (this.getSettings().phone || {}).uhidMouse !== false;
+    return this.ctl === this.control ? getUhidMouse(this.ctl, on) : null;
+  }
+
+  // The pointer is where we say; the app draws it there (hidden when Native Android UHID mouse is active).
   _pointer(on) {
+    if (on && this._uhidMouse()) return;
     const k = this.kvm;
     const now = Date.now();
     const gap = this.ctl === this.input ? 40 : 8; // through the session (maybe Bluetooth): fewer
@@ -798,6 +805,12 @@ class PhoneBridge extends EventEmitter {
     const k = this.kvm;
     const d = this._display();
     if (!k || !d || !this.ctl) return;
+    const um = this._uhidMouse();
+    if (um) {
+      um.ensure();
+      this._pointer(false);
+      return;
+    }
     if (k.buttons) this.ctl.mouse(ACTION.MOVE, k.x, k.y, d.w, d.h, 0, k.buttons);
     else if ((this.getSettings().phone || {}).hover !== false) this.ctl.mouse(ACTION.HOVER_MOVE, k.x, k.y, d.w, d.h, 0, 0); // Phone › Hover (#330)
     this._pointer(true);
@@ -809,8 +822,10 @@ class PhoneBridge extends EventEmitter {
     if (!k || !d || !k.mouse) return;
     const cfg = this.getSettings().kvm;
     const scale = Math.max(1, Math.min(3.5, (d.dpi || 420) / 160)) * (cfg.speed || 1);
-    const dx = (Number(m.dx) || 0) * scale;
-    const dy = (Number(m.dy) || 0) * scale;
+    const rawDx = Number(m.dx) || 0;
+    const rawDy = Number(m.dy) || 0;
+    const dx = rawDx * scale;
+    const dy = rawDy * scale;
     // Back over the edge toward this PC (after a little push, the resistance).
     const back = { left: [dx, k.x <= 0, -1], right: [dx, k.x >= d.w - 1, 1], top: [dy, k.y <= 0, -1], bottom: [dy, k.y >= d.h - 1, 1] }[k.side];
     if (back && back[1] && Math.sign(back[0]) === back[2]) {
@@ -821,6 +836,11 @@ class PhoneBridge extends EventEmitter {
     } else k.push = 0;
     k.x = Math.max(0, Math.min(d.w - 1, k.x + dx));
     k.y = Math.max(0, Math.min(d.h - 1, k.y + dy));
+    const um = this._uhidMouse();
+    if (um) {
+      um.move(rawDx * (cfg.speed || 1), rawDy * (cfg.speed || 1));
+      return;
+    }
     this._hover();
   }
 
@@ -839,9 +859,10 @@ class PhoneBridge extends EventEmitter {
     const k = this.kvm;
     if (!k) return;
     const d = this._display();
-    if (k.buttons && d && this.ctl) this.ctl.mouse(ACTION.UP, k.x, k.y, d.w, d.h, k.buttons, 0);
+    if (this.control && this.control.uhidMouse) this.control.uhidMouse.release();
+    if (k.buttons && d && this.ctl && !this._uhidMouse()) this.ctl.mouse(ACTION.UP, k.x, k.y, d.w, d.h, k.buttons, 0);
     // The pointer leaves: without a hover exit Android keeps a mouse hovering where it was.
-    if (d && this.ctl) this.ctl.mouse(ACTION.HOVER_EXIT, k.x, k.y, d.w, d.h, 0, 0);
+    if (d && this.ctl && !this._uhidMouse()) this.ctl.mouse(ACTION.HOVER_EXIT, k.x, k.y, d.w, d.h, 0, 0);
     for (const code of [...this.keys.held]) this._key({ t: T.K_KEY_UP, code });
     this.kvm = null;
     clearTimeout(this.pointerTimer);
@@ -856,6 +877,8 @@ class PhoneBridge extends EventEmitter {
     if (!k || !d || !this.ctl) return;
     const down = m.t === T.K_DOWN;
     const b = Number(m.b) | 0;
+    const um = this._uhidMouse();
+    if (um) return um.button(b, down);
     // Like scrcpy: right = Back, middle = Home; left (and the side buttons) are the mouse's.
     if (b === 1) return this.ctl.backOrScreenOn(down ? ACTION.DOWN : ACTION.UP);
     if (b === 2) return void (down && this.ctl.tap(ANDROID.HOME));
@@ -874,6 +897,8 @@ class PhoneBridge extends EventEmitter {
     const rev = this.getSettings().kvm.reverseScroll ? -1 : 1;
     const hs = (-(Number(m.dx) || 0) / (line ? 1 : 40)) * rev;
     const vs = (-(Number(m.dy) || 0) / (line ? 1 : 40)) * rev;
+    const um = this._uhidMouse();
+    if (um) return um.wheel(-hs, vs);
     if (hs || vs) this.ctl.scroll(k.x, k.y, d.w, d.h, hs, vs, k.buttons);
   }
 

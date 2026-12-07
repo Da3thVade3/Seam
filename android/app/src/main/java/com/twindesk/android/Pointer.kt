@@ -50,16 +50,38 @@ class Pointer(core: Core) : Feature(core) {
         if (service == null && !Settings.canDrawOverlays(core.ctx)) return remove()
         if (view != null && host !== want) remove() // the service came or went: move the arrow over
         val density = core.ctx.resources.displayMetrics.density
-        val size = (22 * density).toInt()
+        val size = (28 * density).toInt()
         val v = view ?: object : View(want) {
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.FILL }
-            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 1.6f * density; strokeJoin = Paint.Join.ROUND }
+            // Samsung One UI inspired pointer (crisp white fill, subtle dark border and soft shadow)
+            // used whenever native Android UHID mouse isn't available (e.g. Phone ↔ Tablet or Bluetooth).
+            init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = Paint.Style.FILL
+                setShadowLayer(2.6f * density, 0f, 1.3f * density, Color.argb(110, 0, 0, 0))
+            }
+            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(32, 34, 40)
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f * density
+                strokeJoin = Paint.Join.ROUND
+                strokeCap = Paint.Cap.ROUND
+            }
             val arrow = Path().apply {
                 val s = density
-                moveTo(1.5f * s, 1.5f * s); lineTo(1.5f * s, 17f * s); lineTo(5.5f * s, 13.2f * s); lineTo(8.4f * s, 19.6f * s)
-                lineTo(11f * s, 18.4f * s); lineTo(8.2f * s, 12.2f * s); lineTo(13.6f * s, 12.2f * s); close()
+                moveTo(2.0f * s, 2.0f * s)
+                lineTo(2.0f * s, 19.2f * s)
+                lineTo(6.4f * s, 15.0f * s)
+                lineTo(9.4f * s, 21.4f * s)
+                lineTo(12.0f * s, 20.1f * s)
+                lineTo(9.1f * s, 13.8f * s)
+                lineTo(15.2f * s, 13.8f * s)
+                close()
             }
-            override fun onDraw(c: Canvas) { c.drawPath(arrow, fill); c.drawPath(arrow, edge) }
+            override fun onDraw(c: Canvas) {
+                c.drawPath(arrow, fill)
+                c.drawPath(arrow, edge)
+            }
         }.also { nv ->
             val p = WindowManager.LayoutParams(
                 size, size,

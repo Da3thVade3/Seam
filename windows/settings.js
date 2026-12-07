@@ -267,6 +267,7 @@ function normalize(s) {
       enterSends: bool(ph.enterSends, true),
       enterAll: bool(ph.enterAll, false), // Enter sends in every app, through the phone's Accessibility (#359)
       uhid: bool(ph.uhid, false), // Type as a hardware keyboard (shared/uhidkbd.js)
+      uhidMouse: bool(ph.uhidMouse, true), // Native Android / Samsung hardware mouse cursor (shared/uhidmouse.js)
       arrowSwipe: bool(ph.arrowSwipe, false),
       hover: bool(ph.hover, true), // the mouse hovers over the phone (#330); off: only presses and drags reach it
       // Mirroring over wireless debugging: past adbd straight over the Wi-Fi (scrcpy.js), and the

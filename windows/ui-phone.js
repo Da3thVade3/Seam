@@ -93,6 +93,7 @@ UI.tab({
     const arrowSwipe = UI.switch((v) => api.setPhone({ arrowSwipe: v }), { label: I18n.t('Arrow keys swipe') });
     // #123: keys as a real USB keyboard on the phone (shared/uhidkbd.js), in the phone's own layout.
     const uhid = UI.switch((v) => api.setPhone({ uhid: v }), { label: I18n.t('Type as a hardware keyboard') });
+    const uhidMouse = UI.switch((v) => api.setPhone({ uhidMouse: v }), { label: I18n.t('Native Android mouse (UHID)') });
     const controls = UI.select([
       { value: 'top', label: I18n.t('Title bar') }, { value: 'side', label: I18n.t('Side panel') }, { value: 'bottom', label: I18n.t('Bottom bar') },
     ], (v) => api.setPhone({ controls: v }));
@@ -103,6 +104,7 @@ UI.tab({
       UI.row(I18n.t('Enter sends messages'), I18n.t('In WhatsApp, Instagram and Telegram, in a phone window or with this keyboard on the phone. Shift+Enter: a new line'), [enterSends]),
       UI.row(I18n.t('Arrow keys swipe'), I18n.t('In a phone window: up and down through feeds, Reels and Shorts, left and right through pages. Off: they move the cursor'), [arrowSwipe]),
       UI.row(I18n.t('Type as a hardware keyboard'), I18n.t('Keys reach the phone as from a USB keyboard, in the layout set on the phone (Settings › System › Keyboard › Physical keyboard), so every symbol and accented letter comes out as it does there. Needs wireless debugging. Off: keys go as Android key codes in the US layout'), [uhid]),
+      UI.row(I18n.t('Native Android mouse (UHID)'), I18n.t('Uses the phone or tablet’s actual system mouse cursor (such as Samsung One UI’s pointer, hover highlights, I-beam and right-click menus) instead of Seam’s overlay arrow. Needs wireless debugging'), [uhidMouse]),
       UI.row(I18n.t('Show the phone’s wallpaper here'), I18n.t('Lets TwinDesk on the phone read it (set up over wireless debugging)'), [wall]),
       UI.row(I18n.t('Mouse and keyboard'), I18n.t('Push the pointer off the edge of the screen to use the phone. Double-tap the hotkey to come back.'), [UI.button(I18n.t('Cursor Settings'), () => UI.go('cursor'), 'small')]),
     ]);
@@ -183,6 +185,7 @@ UI.tab({
       wall.set(settings.wallpaper !== false);
       enterSends.set(settings.enterSends !== false);
       uhid.set(settings.uhid === true);
+      uhidMouse.set(settings.uhidMouse !== false);
       arrowSwipe.set(settings.arrowSwipe === true);
       controls.set(settings.controls || 'top');
       via.set(br.input || (settings.input === 'phone' ? 'phone' : 'adb'));

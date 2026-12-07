@@ -149,3 +149,14 @@ test('UhidMouse builds valid 7-byte HID reports, accumulates fractions, and dest
   assert.ok(pointerKt.includes('setShadowLayer'));
 });
 
+test('Double audio is prevented when standalone Laptop Sound and Screen viewer run together', () => {
+  const viewerJs = fs.readFileSync(path.join(ROOT, 'android/app/src/main/assets/web/viewer.js'), 'utf8');
+  const webKt = fs.readFileSync(path.join(ROOT, 'android/app/src/main/java/com/twindesk/android/Web.kt'), 'utf8');
+  const syscapJs = fs.readFileSync(path.join(ROOT, 'windows/syscapture.js'), 'utf8');
+  assert.ok(viewerJs.includes('audio.muted = !sound || !streamAudio || macSound;'));
+  assert.ok(webKt.includes('"macSound" to (core.macSound.playing || core.sync.get("audio", "in"))'));
+  assert.ok(syscapJs.includes('if (stopping) await stopping.catch'));
+  assert.ok(syscapJs.includes('if (sock !== s) return;'));
+});
+
+

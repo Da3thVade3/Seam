@@ -34,7 +34,9 @@ async function onOffer(m) {
   pc.ontrack = (e) => {
     if (e.receiver.jitterBufferTarget !== undefined) e.receiver.jitterBufferTarget = 0;
     if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
+    out.muted = false;
     out.srcObject = new MediaStream([e.track]);
+    e.track.onunmute = () => out.play().catch(() => {});
     out.play().catch(() => {});
   };
   pc.onicecandidate = (e) => e.candidate && recv === me && send({ t: 'audio.ice', dir: 'm2w', session: m.session, candidate: e.candidate.toJSON() });

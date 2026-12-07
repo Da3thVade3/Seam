@@ -47,6 +47,7 @@
   let name = t('the computer'); // the one we're connected to (opts)
   let streamAudio = false;
   let sound = true;
+  let macSound = false; // standalone Laptop Sound (audio.html) is active — mute duplicate screen audio
   let pacing = 'fast';
   let touchMode = 'pad'; // 'pad' | 'direct' (opts.touch)
   let speed = 1; // the touchpad's pointer speed (opts.speed)
@@ -258,7 +259,7 @@
   }
 
   function applyAudio() {
-    audio.muted = !sound || !streamAudio;
+    audio.muted = !sound || !streamAudio || macSound;
     if (audio.srcObject && !audio.muted) audio.play().catch(() => {});
   }
 
@@ -277,7 +278,9 @@
       if (my !== pc) return;
       if (e.track.kind === 'audio') {
         if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0;
+        if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
         audio.srcObject = new MediaStream([e.track]);
+        e.track.onunmute = () => applyAudio();
         applyAudio();
         return;
       }
@@ -381,6 +384,7 @@
         if (!inputAllowsCue) hidePointerCue();
         if (msg.name) name = msg.name;
         sound = msg.sound !== false;
+        macSound = msg.macSound === true;
         pacing = ['smooth', 'steady'].includes(msg.pacing) ? msg.pacing : 'fast';
         const touch = msg.touch === 'direct' ? 'direct' : 'pad';
         const wasDirect = real();

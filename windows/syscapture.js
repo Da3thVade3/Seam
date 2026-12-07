@@ -14,6 +14,9 @@ const net = require('net');
 let helper = null;
 let sock = null;
 let starting = null;
+let stopping = null;
+let retryCount = 0;
+let retryTimer = null;
 let unsupported = ''; // why the helper can't (asked once per run)
 let rest = null;
 let mutedByUs = false;
@@ -56,21 +59,40 @@ function waitHelperReady(ms = 2500) {
 
 async function start() {
   try {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    if (stopping) await stopping.catch(() => {});
+    if (!consumers.size) return false;
     if (!helper.proc) await waitHelperReady(2500);
     const r = await helper.request('soundCapture', { on: true, pid: process.pid }, 8000);
     if (!r || !r.ok || typeof r.pipe !== 'string') throw new Error((r && r.error) || 'no capture');
     if (!consumers.size) { stopHelper(); return false; } // released while it started
-    sock = await new Promise((resolve, reject) => {
-      const s = net.connect(r.pipe, () => resolve(s));
-      s.once('error', reject);
+    const s = await new Promise((resolve, reject) => {
+      const conn = net.connect(r.pipe, () => resolve(conn));
+      conn.once('error', reject);
     });
+    if (!consumers.size) { s.destroy(); stopHelper(); return false; }
+    sock = s;
+    retryCount = 0;
     rest = null;
-    sock.on('data', forward);
-    sock.on('error', () => {});
-    sock.on('close', () => {
+    s.on('data', (buf) => { if (sock === s) forward(buf); });
+    s.on('error', () => {});
+    s.on('close', () => {
+      if (sock !== s) return; // stale socket from a previous toggle
       sock = null;
       applyMute();
-      if (consumers.size) console.log('[sound] capture ended');
+      if (consumers.size) {
+        console.log('[sound] capture ended');
+        if (retryCount < 3) {
+          retryCount++;
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(() => {
+            if (consumers.size && !sock && !starting) {
+              starting = start().finally(() => { starting = null; });
+            }
+          }, 250 * retryCount);
+        }
+      }
     });
     applyMute();
     return true;
@@ -103,13 +125,20 @@ function forward(buf) {
 
 function release(name) {
   if (!consumers.delete(name) || consumers.size) return;
-  if (sock) { sock.destroy(); sock = null; }
+  clearTimeout(retryTimer);
+  retryTimer = null;
+  retryCount = 0;
+  if (sock) { const old = sock; sock = null; old.destroy(); }
   stopHelper();
   applyMute();
 }
 
 function stopHelper() {
-  if (helper) helper.request('soundCapture', { on: false }, 3000).catch(() => {});
+  if (helper) {
+    stopping = helper.request('soundCapture', { on: false }, 3000)
+      .catch(() => {})
+      .finally(() => { stopping = null; });
+  }
 }
 
 // "Mute this PC while sending": the speakers muted while the capture runs (it taps the apps' streams

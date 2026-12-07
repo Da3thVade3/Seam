@@ -350,7 +350,7 @@ class Screen(core: Core) : Feature(core) {
     // pointer goes where the finger is, tap = click); speed and tap are the Remote page's touchpad settings;
     // pen: a stylus is a pen on the computer (its pressure, tilt, eraser), else a mouse; penFast: a
     // stroke's samples batched per event (Fast writing), else each its own, paced (every point lands).
-    fun opts(): JSONObject = msg("opts", "sound" to core.store.flag("screen.sound", false), "pacing" to (core.store.flag("screen.smooth", false).let { if (it) "smooth" else "fast" }),
+    fun opts(): JSONObject = msg("opts", "sound" to core.store.flag("screen.sound", false), "macSound" to (core.macSound.playing || core.sync.get("audio", "in")), "pacing" to (core.store.flag("screen.smooth", false).let { if (it) "smooth" else "fast" }),
         "inputOn" to pointerInput(), "name" to (core.host?.name ?: "the computer"), "touch" to (if (core.store.flag("screen.touchpad", true)) "pad" else "direct"),
         "speed" to core.remote.speed.toDouble(), "tap" to core.remote.tapClick, "pen" to core.store.flag("screen.pen", true),
         "penFast" to core.store.flag("screen.penFast", false), "touchpadZoom" to true,
@@ -906,6 +906,7 @@ class MacSound(core: Core) : Feature(core) {
     fun sendPolicy() {
         core.send(msg("audio.policy", "accept" to core.sync.get("audio", "in")))
         if (!core.sync.get("audio", "in")) stop()
+        core.screen.repost()
     }
 
     // The computers' mixers list this phone's speakers (shared/sound-route.js audio.outs): Android plays media on
@@ -946,7 +947,7 @@ class MacSound(core: Core) : Feature(core) {
     private fun stop() {
         host?.destroy()
         host = null
-        if (playing) { playing = false; core.changed() }
+        if (playing) { playing = false; core.screen.repost(); core.changed() }
     }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
@@ -957,6 +958,7 @@ class MacSound(core: Core) : Feature(core) {
                 val h = host ?: WebHost(core.ctx, "audio.html", core).also { host = it }
                 h.post(m)
                 playing = true
+                core.screen.repost()
                 core.changed()
             }
             "audio.stop" -> stop()

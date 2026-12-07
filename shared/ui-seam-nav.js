@@ -9,7 +9,7 @@
     { id: 'home',     title: 'Home',           icon: 'overview',      color: 'linear-gradient(#5ac8fa, #0a84ff)' },
     { id: 'screen',   title: 'Screen & Input', icon: 'display',       color: 'linear-gradient(#64d2ff, #0a84ff)' },
     { id: 'files',    title: 'Photos & Files', icon: 'files',         color: 'linear-gradient(#32d74b, #00c7be)' },
-    { id: 'phone',    title: 'Phone',          icon: 'notifications', color: 'linear-gradient(#ff6482, #ff375f)' },
+    { id: 'phone',    title: 'Phone',          icon: 'phone',         color: 'linear-gradient(#ff6482, #ff375f)' },
     { id: 'settings', title: 'Settings',       icon: 'general',       color: 'linear-gradient(#98989d, #636366)' },
   ];
 

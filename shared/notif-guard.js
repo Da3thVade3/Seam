@@ -28,7 +28,10 @@ class NotifGuard {
   }
 }
 
-// TwinDesk's own notifications are never forwarded: they would only come back.
-const isOwn = (...names) => names.some((n) => /twindesk|macshare/i.test(String(n || '')));
+// Seam / TwinDesk's own notifications are never forwarded: they would only come back.
+const isOwn = (...names) => names.some((n) => {
+  const s = String(n || '').trim();
+  return /twindesk|macshare|com\.seam\./i.test(s) || /^seam$/i.test(s);
+});
 
 module.exports = { NotifGuard, isOwn };

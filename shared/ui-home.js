@@ -28,6 +28,20 @@
     return Array.isArray(routes) && routes.some((r) => r && (r.send || r.sending));
   }
 
+  function isLinked(s) {
+    if (!s) return false;
+    if (s.link && s.link.state === 'connected') return true;
+    if (s.phone && s.phone.connected) return true;
+    return Array.isArray(s.peers) && s.peers.some((p) => p && p.state === 'connected');
+  }
+
+  function hasPhone(s) {
+    if (!s) return false;
+    if (s.phone && s.phone.connected) return true;
+    if (s.peer && (s.peer.os === 'android' || s.peer.os === 'ios')) return true;
+    return Array.isArray(s.peers) && s.peers.some((p) => p && p.state === 'connected' && (p.os === 'android' || p.os === 'ios'));
+  }
+
   UI.tab({
     id: 'home',
     order: -10,
@@ -66,22 +80,26 @@
         return { btn, badge, subEl };
       };
 
-      const qaExtend = makeTile('extend', t('Extend Display'), t('Virtual 2nd monitor'), 'pc-mac', () => {
+      const qaExtend = makeTile('extend', t('Extend Display'), t('Virtual 2nd monitor'), 'multi', () => {
+        if (!isLinked(UI.state)) return go('pc-mac');
         const on = sharingMode(UI.state, 'extend');
         if (api.setPcScreenMode) api.setPcScreenMode(on ? 'off' : 'extend');
         else go('pc-mac');
       });
-      const qaMirror = makeTile('mirror', t('Mirror Screen'), t('Duplicate this screen'), 'mirror', () => {
+      const qaMirror = makeTile('mirror', t('Mirror Screen'), t('Duplicate this screen'), 'display', () => {
+        if (!isLinked(UI.state)) return go('pc-mac');
         const on = sharingMode(UI.state, 'mirror');
         if (api.setPcScreenMode) api.setPcScreenMode(on ? 'off' : 'mirror');
         else go('pc-mac');
       });
       const qaSound = makeTile('sound', t('Laptop Sound'), t('Stream PC audio'), 'audio', () => {
+        if (!isLinked(UI.state)) return go('audio');
         const on = soundSending(UI.state);
         if (api.setAudio) api.setAudio({ send: !on });
         else go('audio');
       });
       const qaKvm = makeTile('kvm', t('Mouse & Keyboard'), t('Edge-share cursor'), 'cursor', () => {
+        if (!isLinked(UI.state)) return go('cursor');
         const s = UI.state;
         const on = !!(s && s.kvm && s.kvm.mouse && s.kvm.linked && !(s.kvmState && s.kvmState.paused));
         if (api.setKvm) api.setKvm(on ? { shared: false } : { mouse: true, shared: true });
@@ -106,7 +124,7 @@
       ]);
 
       // 3. Quick Jump Cards (Photos & Files + Phone & Security)
-      const makeJumpRow = (title, hint, target, iconName) => {
+      const makeJumpRow = (title, hint, target, iconName, onClick) => {
         const btn = el('button', { class: 'seam-jump-item', attrs: { type: 'button' } }, [
           el('span', { class: 'seam-jump-ico' }, [UI.icon(iconName)]),
           el('div', { class: 'seam-jump-text' }, [
@@ -115,14 +133,14 @@
           ]),
           el('span', { class: 'seam-jump-chev', text: '›' }),
         ]);
-        btn.onclick = () => go(target);
+        btn.onclick = onClick || (() => go(target));
         return btn;
       };
 
       const filesCard = el('div', { class: 'card seam-home-card keep-on' }, [
         el('div', { class: 'seam-sec-head' }, [el('span', { class: 'seam-sec-title', text: t('Photos & Files') })]),
         el('div', { class: 'seam-jump-list' }, [
-          makeJumpRow(t('Photos'), t('Browse & drag photos straight to desktop'), 'media', 'media'),
+          makeJumpRow(t('Photos'), t('Browse & drag photos straight to desktop'), 'media', 'photo', () => go(hasPhone(UI.state) ? 'media' : 'connection')),
           makeJumpRow(t('File Sharing'), t('Send files or mount shared folders'), 'files', 'files'),
           makeJumpRow(t('Clipboard'), t('Recent synced text & images'), 'clipboard', 'clipboard'),
         ]),
@@ -131,7 +149,7 @@
       const phoneCard = el('div', { class: 'card seam-home-card keep-on' }, [
         el('div', { class: 'seam-sec-head' }, [el('span', { class: 'seam-sec-title', text: t('Phone & System') })]),
         el('div', { class: 'seam-jump-list' }, [
-          makeJumpRow(t('Notifications & Calls'), t('View alerts, texts & answer calls'), 'notifications', 'notifications'),
+          makeJumpRow(t('Notifications & Calls'), t('View alerts, texts & answer calls'), 'notifications', 'bell'),
           makeJumpRow(t('Login & UAC (Full KVM)'), t('Unlock PC from phone & cross UAC'), 'fullkvm', 'fullkvm'),
           makeJumpRow(t('About & Fork Sync'), t('Seam updates, credits & upstream sync'), 'about', 'about'),
         ]),
@@ -236,7 +254,7 @@
         paintQa(qaSound, sndOn, t('ON'), t('Off'));
         paintQa(qaKvm, kvmOn, t('ON'), t('Off'));
         paintQa(qaClip, clpOn, t('ON'), t('Off'));
-        paintQa(qaFiles, sharingAny(s) && false, t('Open'), t('Open'));
+        paintQa(qaFiles, false, t('Open'), t('Open'));
       };
     },
   });

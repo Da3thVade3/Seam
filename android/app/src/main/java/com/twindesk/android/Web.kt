@@ -23,9 +23,9 @@ class WebHost(
     ctx: Context,
     page: String,
     private val core: Core,
-    private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> },
     private val sendOverride: ((JSONObject) -> Unit)? = null,
     private val moveOverride: ((Int, Double, Double, Boolean) -> Unit)? = null,
+    private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> },
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var ready = false

@@ -10,12 +10,44 @@
 // "Let <peer> start and switch this screen" is on (pcScreen.remote), obey its `screen.ctl`.
 const { desktopCapturer, screen: displays } = require('electron');
 const P = require('../../shared/protocol.js');
+const AdaptiveQuality = require('../../shared/adaptive-quality.js');
 const RemoteInput = require('../remote-input');
 const encoder = require('../encoder');
 const NativeScreen = require('../native-screen');
 const { StallWatch } = encoder;
 
 const T = P.T;
+
+// Match Electron display for Extend's virtual monitor even under mixed-DPI scaling where
+// dipToScreenRect(null, d.bounds) can be hundreds of pixels off from Win32 physical coords.
+function matchVirtualDisplay(all, mon, preIds) {
+  if (!mon || !all.length) return null;
+  let best = null;
+  let gap = 32;
+  for (const d of all) {
+    const r = displays.dipToScreenRect(null, d.bounds);
+    const g = Math.abs(r.x - mon.x) + Math.abs(r.y - mon.y);
+    if (g <= gap) { best = d; gap = g; }
+  }
+  if (best) return best;
+  const byLabel = all.find((d) => /MTT1337|Virtual Display/i.test(d.label || ''));
+  if (byLabel) return byLabel;
+  if (preIds && preIds.size) {
+    const added = all.filter((d) => !preIds.has(d.id));
+    if (added.length === 1) return added[0];
+    if (added.length > 1) {
+      const sized = added.find((d) => Math.abs(Math.round(d.bounds.width * (d.scaleFactor || 1)) - mon.width) <= 8 &&
+        Math.abs(Math.round(d.bounds.height * (d.scaleFactor || 1)) - mon.height) <= 8);
+      if (sized) return sized;
+      return added[0];
+    }
+  }
+  const primary = displays.getPrimaryDisplay();
+  const nonPrimary = all.filter((d) => !primary || d.id !== primary.id);
+  const bySize = nonPrimary.find((d) => Math.abs(Math.round(d.bounds.width * (d.scaleFactor || 1)) - mon.width) <= 8 &&
+    Math.abs(Math.round(d.bounds.height * (d.scaleFactor || 1)) - mon.height) <= 8);
+  return bySize || null;
+}
 
 class PcScreen {
   // opts: link, helper, sender, vdd, settings (shared), inputAllowed() (KVM at home), onChange(), needDriver?() (Extend asked, no driver)
@@ -30,6 +62,14 @@ class PcScreen {
     this.monitorId = null; // this target's own Mirror monitor (else the shared setting's)
     this.lastMode = 'mirror'; // what screen.ctl {share:true} starts (the last mode used)
     this.stateKey = ''; // the last screen.state sent on this connection
+    this.preExtendIds = null;
+    this.vddRect = null;
+    this.retryTimer = null;
+    this.retries = 0;
+    this.adaptive = null;
+    this.adaptiveTimer = null;
+    this.adaptiveBusy = false;
+    this.penActiveUntil = 0;
 
     const link = this.link;
     link.on('welcome', () => this.welcome());
@@ -53,7 +93,15 @@ class PcScreen {
     this.sender.on('state', (session, s) => {
       if (!this.sending || session !== this.sending.session) return;
       Object.assign(this.status, s);
-      if (s.status === 'ended' || s.status === 'failed') this._stopSend(true); // apply() retries on the next change
+      if (s.status === 'live') this.retries = 0;
+      if (s.status === 'ended' || s.status === 'failed') {
+        this._stopSend(true);
+        if (this.mode !== 'off' && this.mac.accept && this.retries < 3) {
+          this.retries++;
+          clearTimeout(this.retryTimer);
+          this.retryTimer = setTimeout(() => { this.retryTimer = null; this.apply(); }, 1200);
+        }
+      }
       this.onChange();
     });
     this.sender.on('stats', (session, st) => {
@@ -102,6 +150,8 @@ class PcScreen {
     this.onChange();
     if (mode === 'extend' && was !== 'extend') {
       this.busy = true;
+      this.retries = 0;
+      this.preExtendIds = new Set(displays.getAllDisplays().map((d) => d.id));
       this.onChange();
       const size = this._extendSize();
       try {
@@ -117,6 +167,8 @@ class PcScreen {
       if (this.mode === 'extend' && String(this._extendSize()) !== String(size)) return this.sizeExtend();
     } else if (was === 'extend' && mode !== 'extend') {
       this._stopSend(true);
+      this.preExtendIds = null;
+      this.vddRect = null;
       this.vdd.setOn(false);
     }
     this.apply();
@@ -179,20 +231,16 @@ class PcScreen {
     const all = displays.getAllDisplays();
     if (this.mode === 'extend') {
       const mon = await this.vdd.find().catch(() => null);
-      if (!mon) return null;
-      // With monitors at different scales the conversion can miss the virtual monitor's origin by a
-      // few pixels (#256): the nearest within 16 px, else none (said in the log, not silently).
-      let best = null;
-      let gap = 16;
-      for (const d of all) {
-        const r = displays.dipToScreenRect(null, d.bounds);
-        const g = Math.abs(r.x - mon.x) + Math.abs(r.y - mon.y);
-        if (g <= gap) { best = d; gap = g; }
+      if (!mon) { this.vddRect = null; return null; }
+      const best = matchVirtualDisplay(all, mon, this.preExtendIds);
+      if (!best && !this.missLogged) { this.missLogged = true; console.log(`[share] Extend: the virtual monitor at ${mon.x},${mon.y} (${mon.width}x${mon.height}) isn't among the ${all.length} displays`); }
+      if (best) {
+        this.missLogged = false;
+        this.vddRect = { x: mon.x, y: mon.y, width: mon.width, height: mon.height };
       }
-      if (!best && !this.missLogged) { this.missLogged = true; console.log(`[share] Extend: the virtual monitor at ${mon.x},${mon.y} isn't among the displays`); }
-      if (best) this.missLogged = false;
       return best;
     }
+    this.vddRect = null;
     return all.find((d) => String(d.id) === (this.monitorId || this.cfg.monitor)) || displays.getPrimaryDisplay();
   }
 
@@ -221,28 +269,48 @@ class PcScreen {
       : !this.mac.accept ? 'nobody watches there (its viewer’s screen.policy)' : 'the session is on Bluetooth') : '');
     if (!want) return this._stopSend(connected);
     const d = await this._target();
-    if (!d) this._why(this.mode === 'extend' ? 'the virtual monitor isn’t among the displays (its position as the helper sees it didn’t match any)' : 'no display to share');
-    if (!d) return this._stopSend(true);
-    const rect = displays.dipToScreenRect(null, d.bounds);
+    if (!d) {
+      this._why(this.mode === 'extend' ? 'the virtual monitor isn’t among the displays yet (retrying)' : 'no display to share');
+      this._stopSend(true);
+      if (this.mode === 'extend' && this.retries < 6) {
+        this.retries++;
+        clearTimeout(this.retryTimer);
+        this.retryTimer = setTimeout(() => { this.retryTimer = null; this.apply(); }, 800);
+      }
+      return;
+    }
+    const rect = (this.mode === 'extend' && this.vddRect) ? this.vddRect : displays.dipToScreenRect(null, d.bounds);
     const [width, height] = this._streamSize(rect);
     const fps = PcScreen.fps(d, this.cfg.fps);
     // Playback › Steady is set up per session (shared/screencodec.js steady()): a change starts a new one.
     const steady = !!(this.settings.monitor && this.settings.monitor.pacing === 'steady');
     const key = [d.id, rect.x, rect.y, rect.width, rect.height, width, this.cfg.mbps, this.cfg.sound, fps, transport, steady, this.cfg.capture].join(',');
-    if (this.sending && this.sending.key === key) return;
+    if (this.sending && this.sending.key === key) {
+      if (this.cfg.adaptive !== false) this._startAdaptive();
+      else this._stopAdaptive(true);
+      return;
+    }
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
     const src = sources.find((s) => s.display_id === String(d.id));
     if (!src) {
       this.status.error = 'Windows didn’t offer that monitor for capture';
-      return this._stopSend(true);
+      this._stopSend(true);
+      if (this.retries < 6) {
+        this.retries++;
+        clearTimeout(this.retryTimer);
+        this.retryTimer = setTimeout(() => { this.retryTimer = null; this.apply(); }, 900);
+      }
+      return;
     }
+    clearTimeout(this.retryTimer);
     this._stopSend(true);
     const mbps = this.cfg.mbps; // Share screen › Quality, for phones too
     const native = NativeScreen.mode() !== 'chromium' ? { captureRect: rect, captureWidth: rect.width, captureHeight: rect.height } : {};
     const session = this.sender.start({ sourceId: src.id, ...native, detailSource: { width: rect.width, height: rect.height }, width, height, mbps, fps, steady, audio: this.cfg.sound, offer: { kind: 'screen', width, height } }); // its size: a viewer shapes its window to it (#255)
-    this.sending = { session, displayId: d.id, rect, key };
+    this.sending = { session, displayId: d.id, rect, key, baseMbps: mbps, baseFps: fps };
     this.stats = null;
     Object.assign(this.status, { status: 'starting', error: '', name: d.label || src.name, width: rect.width, height: rect.height });
+    if (this.cfg.adaptive !== false) this._startAdaptive();
   }
 
   // What we offer the viewer: Extend only with the virtual display driver.
@@ -276,6 +344,7 @@ class PcScreen {
     if (this.link.status.state !== 'connected') return void (this.stateKey = '');
     const msg = { t: T.SCREEN_STATE, on: this.mode !== 'off', mode: this.mode, remote: this.cfg.remote, input: !!this.input.allowed, modes: this._modes(), touch: true };
     if (this.place && this.mode !== 'off') msg.place = this.place; // Multi-device: which of the viewer's monitors it fills (the sharing map; older viewers ignore it)
+    if (this.adaptive && this.mode !== 'off' && this.cfg.adaptive !== false) msg.adaptive = { mode: this.adaptive.mode, label: this.adaptive.label };
     const key = JSON.stringify(msg);
     if (key === this.stateKey) return;
     this.stateKey = key;
@@ -316,7 +385,56 @@ class PcScreen {
     if (reason) console.log(`[pcscreen] ${this.mode} for ${who}: not sending, ${reason}`);
   }
 
+  _startAdaptive() {
+    if (this.adaptiveTimer) return;
+    this._pollAdaptive();
+    this.adaptiveTimer = setInterval(() => this._pollAdaptive(), 1500);
+    if (this.adaptiveTimer.unref) this.adaptiveTimer.unref();
+  }
+
+  _stopAdaptive(restoreBaseline = false) {
+    if (this.adaptiveTimer) { clearInterval(this.adaptiveTimer); this.adaptiveTimer = null; }
+    const had = !!this.adaptive;
+    this.adaptive = null;
+    if (restoreBaseline && this.sending) {
+      this.sender.adapt(this.sending.session, {
+        mode: 'balanced', label: 'Desktop',
+        mbps: this.sending.baseMbps, fps: this.sending.baseFps,
+        preference: 'maintain-framerate', contentHint: 'motion',
+      });
+    }
+    if (had) { this.sendState(); this.onChange(); }
+  }
+
+  async _pollAdaptive() {
+    if (this.adaptiveBusy || !this.sending || this.cfg.adaptive === false) return;
+    const snap = this.sending;
+    const penActive = Date.now() < this.penActiveUntil;
+    this.adaptiveBusy = true;
+    try {
+      let proc = '', title = '';
+      if (!penActive && this.helper && typeof this.helper.call === 'function') {
+        const top = await this.helper.call('topWindowOnRect', {
+          x: snap.rect.x, y: snap.rect.y, w: snap.rect.width, h: snap.rect.height,
+        }).catch(() => null);
+        if (top) { proc = top.proc || ''; title = top.title || ''; }
+      }
+      if (this.sending !== snap || this.cfg.adaptive === false) return;
+      const next = AdaptiveQuality.classify({ proc, title, penActive, baseMbps: snap.baseMbps, baseFps: snap.baseFps });
+      const prev = this.adaptive;
+      if (!prev || prev.mode !== next.mode || prev.label !== next.label || prev.mbps !== next.mbps || prev.fps !== next.fps) {
+        this.adaptive = next;
+        this.sender.adapt(snap.session, next);
+        this.sendState();
+        this.onChange();
+      }
+    } finally {
+      this.adaptiveBusy = false;
+    }
+  }
+
   _stopSend(tellMac) {
+    this._stopAdaptive(false);
     this.input.release();
     if (!this.sending) return;
     const { session } = this.sending;
@@ -330,6 +448,10 @@ class PcScreen {
   // normalized over the shared monitor.
   _input(m) {
     if (!this.sending || m.wid != null) return;
+    if (m.pen && !m.pen.out) {
+      this.penActiveUntil = Date.now() + 4000;
+      if (this.cfg.adaptive !== false && (!this.adaptive || this.adaptive.mode !== 'drawing')) this._pollAdaptive();
+    }
     const r = this.sending.rect;
     const at = (x, y) => ({ x: Math.round(r.x + x * (r.width - 1)), y: Math.round(r.y + y * (r.height - 1)) });
     this.input.handle(m, (x, y) => this.helper.send('moveTo', at(x, y)), null, (x, y, pen) => this.helper.send('pen', { ...at(x, y), pen }),
@@ -356,12 +478,13 @@ class PcScreen {
 
   // Sharing ends with the app; the virtual monitor too.
   shutdown() {
+    clearTimeout(this.retryTimer);
     this._stopSend(true);
     if (this.mode === 'extend') this.vdd.setOn(false);
   }
 
   view() {
-    return { ...this.cfg, monitor: this.monitorId || this.cfg.monitor, mode: this.mode, busy: this.busy, mac: this.mac, ...this.status, stats: this.stats || null, extendPx: this._extendSize(), sending: !!this.sending, monitors: this.monitors(), vdd: this.vdd.view() };
+    return { ...this.cfg, monitor: this.monitorId || this.cfg.monitor, mode: this.mode, busy: this.busy, mac: this.mac, ...this.status, adaptiveState: this.adaptive || null, stats: this.stats || null, extendPx: this._extendSize(), sending: !!this.sending, monitors: this.monitors(), vdd: this.vdd.view() };
   }
 }
 

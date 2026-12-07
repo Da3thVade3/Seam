@@ -3,7 +3,7 @@
 // runs in one hidden window (sender.html). Session numbers come from one counter, since the Mac
 // routes `rtc2.ice` / `rtc2.stop` by session. Answers and candidates from the Mac are routed here.
 // Events: 'state' (session, {status, error}), 'stats' (session, stats).
-const { BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const { EventEmitter } = require('events');
 const path = require('path');
 const P = require('../shared/protocol.js');
@@ -27,6 +27,25 @@ class Sender extends EventEmitter {
     this.native = new Map();
     this.detailOwners = new Map();
     this.nativeFailed = false;
+
+    // On dual-GPU laptops, cross-adapter DXGI shared textures (wgc/dda) can crash Chromium's GPU
+    // process (exit 34). Catch it, fall back cleanly to Chromium capture, and fail active sessions
+    // so PcScreen retries automatically instead of showing a black screen.
+    if (app && typeof app.on === 'function') {
+      this._onChildGone = (_e, details) => {
+        if (!details || details.type !== 'GPU' || !this.live.size) return;
+        if (this.native.size) {
+          this.nativeFailed = NativeScreen.mode();
+          console.warn(`[sender] GPU process crashed during ${this.nativeFailed} capture — falling back to Chromium capture`);
+        }
+        const sessions = [...this.live];
+        for (const s of sessions) {
+          this.stop(s, true);
+          this.emit('state', s, { status: 'failed', error: 'GPU process restarted — retrying capture' });
+        }
+      };
+      app.on('child-process-gone', this._onChildGone);
+    }
 
     // `win: 'send'` is the other computer's own window sender talking to our viewer (peerapps.js).
     const ours = (m) => this.live.has(m.session) && m.win !== 'send';

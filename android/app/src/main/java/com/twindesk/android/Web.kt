@@ -293,7 +293,9 @@ class Screen(core: Core) : Feature(core) {
         if (viewing) return
         autoOpened = true
         val ctx = core.ctx
-        if (android.provider.Settings.canDrawOverlays(ctx)) {
+        // Open directly whenever TwinDesk is already in the foreground (no overlay permission needed),
+        // or from the background when "Display over other apps" is allowed.
+        if (MainActivity.shown || android.provider.Settings.canDrawOverlays(ctx)) {
             val ok = runCatching { ctx.startActivity(android.content.Intent(ctx, ViewerActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
             if (ok) return
         }

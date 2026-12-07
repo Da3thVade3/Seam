@@ -635,7 +635,9 @@ function start() {
   pcScreen = new PcScreenSet({
     hub, model: PcScreen.displayModel, onChange: pushState,
     make: (scoped, extendFree) => {
-      const pc = new PcScreen({ link: scoped, helper, sender: new Sender(scoped, 1000000 * ++senders), vdd, settings, inputAllowed: () => kvm.mode === 'home', onChange: pushState, needDriver: () => goTab('pc-mac') });
+      const sender = new Sender(scoped, 1000000 * ++senders);
+      sender.codec = () => settings.pcScreen.codec; // Share screen › Encoder
+      const pc = new PcScreen({ link: scoped, helper, sender, vdd, settings, inputAllowed: () => kvm.mode === 'home', onChange: pushState, needDriver: () => goTab('pc-mac') });
       pc.extendFree = extendFree;
       return pc;
     },

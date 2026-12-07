@@ -216,20 +216,29 @@ class PcScreen {
     const all = displays.getAllDisplays();
     if (this.mode === 'extend') {
       const mon = await this.vdd.find().catch(() => null);
-      if (!mon) return null;
-      // With monitors at different scales the conversion can miss the virtual monitor's origin by a
-      // few pixels (#256): the nearest within 16 px, else none (said in the log, not silently).
+      if (!mon) { this.vddRect = null; return null; }
       let best = null;
-      let gap = 16;
+      let gap = 32;
       for (const d of all) {
         const r = displays.dipToScreenRect(null, d.bounds);
         const g = Math.abs(r.x - mon.x) + Math.abs(r.y - mon.y);
         if (g <= gap) { best = d; gap = g; }
       }
+      if (!best) best = all.find((d) => /MTT1337|Virtual Display/i.test(d.label || '')) || null;
+      if (!best) {
+        const primary = displays.getPrimaryDisplay();
+        best = all.filter((d) => !primary || d.id !== primary.id)
+          .find((d) => Math.abs(Math.round(d.bounds.width * (d.scaleFactor || 1)) - mon.width) <= 8 &&
+            Math.abs(Math.round(d.bounds.height * (d.scaleFactor || 1)) - mon.height) <= 8) || null;
+      }
       if (!best && !this.missLogged) { this.missLogged = true; console.log(`[share] Extend: the virtual monitor at ${mon.x},${mon.y} isn't among the displays`); }
-      if (best) this.missLogged = false;
+      if (best) {
+        this.missLogged = false;
+        this.vddRect = { x: mon.x, y: mon.y, width: mon.width, height: mon.height };
+      }
       return best;
     }
+    this.vddRect = null;
     return all.find((d) => String(d.id) === this.cfg.monitor) || displays.getPrimaryDisplay();
   }
 
@@ -272,7 +281,7 @@ class PcScreen {
     const d = await this._target();
     if (revision !== this.revision || !this._wanted()) return;
     if (!d) return this._stopSend(true);
-    const rect = displays.dipToScreenRect(null, d.bounds);
+    const rect = (this.mode === 'extend' && this.vddRect) ? this.vddRect : displays.dipToScreenRect(null, d.bounds);
     const [width, height] = this._streamSize(rect);
     const fps = PcScreen.fps(d, this.cfg.fps);
     // Playback › Steady is set up per session (shared/screencodec.js steady()): a change starts a new one.

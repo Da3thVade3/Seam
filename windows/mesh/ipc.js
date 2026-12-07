@@ -217,7 +217,7 @@ function setupIpc(ctx) {
   handle('setOverview', (o) => o && typeof o === 'object' && change('ui', { overview: { ...settings.ui.overview, ...o } })); // General › Overview // invalid names fall back in normalize()
   handle('setMulti', (on) => require('../multi').set(on === true)); // Multi-device off: TwinDesk restarts one to one
   handle('setEncoder', (hw) => { require('../encoder').write(hw !== false); ctx.push(); }); // General › Advanced › Hardware encoder (#133): applies after a restart
-  handle('relaunch', () => { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--hidden') }); app.quit(); }); // General › Advanced: a setting read at startup
+  handle('relaunch', () => { try { app.releaseSingleInstanceLock(); } catch {} app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--hidden') }); app.quit(); setTimeout(() => app.exit(0), 1800).unref(); }); // General › Advanced: a setting read at startup
   handle('setAudio', (partial) => change('audio', partial, () => {
     sound.apply();
     const mic = ctx.loadMic && ctx.loadMic(); // Microphone: loaded when first on
@@ -436,10 +436,26 @@ function setupIpc(ctx) {
     else if (m.do === 'rotate' && ctx.vcam) ctx.vcam.turn();
     else if (m.do === 'mirror' && ctx.vcam) ctx.vcam.setMirror(m.on === true);
   });
+  phone('phonePick', (id) => typeof id === 'string' && id && hub.select(id.slice(0, 64)));
   phone('phoneCamera', (open, opts) => {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const targetId = typeof o.phoneId === 'string' && o.phoneId ? o.phoneId.slice(0, 64) : '';
     if (open === false) {
-      for (const v of ctx.phoneViews.list()) if (v.kind === 'camera') ctx.phoneViews.close(v.id);
-    } else ctx.phoneViews.openCamera(opts);
+      const units = targetId ? [ctx.phone.unit(targetId)].filter(Boolean) : (ctx.phone.all || []);
+      for (const u of units) {
+        if (!u.views) continue;
+        for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
+      }
+      return;
+    }
+    const target = (targetId && ctx.phone.unit(targetId)) || ctx.phone.active;
+    if (!target || !target.views) return;
+    // Stop any camera running on a different phone so two phones don't fight over preview / virtual camera.
+    for (const u of ctx.phone.all || []) {
+      if (u === target || !u.views) continue;
+      for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
+    }
+    target.views.openCamera(o);
   });
   handle('takePhoto', () => !!ctx.takePhoto && ctx.takePhoto()); // Camera › Take a photo with the phone (shared/phonephoto.js)
   handle('scanDocument', () => !!ctx.scanDocument && ctx.scanDocument()); // Camera › Scan document (shared/phonephoto.js)

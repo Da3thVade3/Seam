@@ -294,7 +294,9 @@ class PhoneViews extends EventEmitter {
   }
 
   _cameraOpts(facing, size) {
-    const cam = { videoSource: 'camera', cameraFacing: facing, cameraFps: 30, maxSize: this.camMax || 1920 };
+    // stayAwake + keepActive: prevents Android / Samsung One UI from suspending background camera
+    // access (CAMERA_DISCONNECTED) when the screen dims or enters Doze after a minute.
+    const cam = { videoSource: 'camera', cameraFacing: facing, cameraFps: 30, maxSize: this.camMax || 1920, stayAwake: true, keepActive: true };
     if (/^\d{2,5}x\d{2,5}$/.test(String(size || ''))) cam.cameraSize = size;
     return this.bridge.sessionOpts('camera', cam);
   }
@@ -331,7 +333,7 @@ class PhoneViews extends EventEmitter {
   }
 
   cameraState() {
-    if (!this.cameraOn) return { on: false, facing: null, error: 'Camera is off on this computer: turn it on in TwinDesk’s Camera tab there', virtual: false };
+    if (!this.cameraOn) return { on: false, facing: null, error: 'Camera is off on this computer: turn it on in Seam’s Camera tab there', virtual: false };
     const v = [...this.views.values()].find((x) => x.kind === 'camera' && !x.ending);
     return { on: !!v, facing: v ? v.facing : null, error: v ? v.error || '' : '', virtual: !!(this.vcam && this.vcam.ready) };
   }
@@ -605,13 +607,32 @@ class PhoneViews extends EventEmitter {
       else if (v.kind === 'camera' || auto || !v.shaped) this._fit(v, 'long'); // Auto-rotate off: the window keeps its shape
       v.shaped = true;
     });
-    s.on('video', (p) => this._send(v, 'phoneview:video', p));
+    s.on('video', (p) => {
+      if (v.kind === 'camera' && v.camRetries) v.camRetries = 0;
+      this._send(v, 'phoneview:video', p);
+    });
     s.on('audio', (p) => !p.config && this._send(v, 'phoneview:audio', p.data));
     s.on('closed', (why, metadata) => {
       if (v.session !== s) return; // one a flip replaced
       setImmediate(() => this.emit('focus')); // closed (s.closed set): the edges cross again
       this._send(v, 'phoneview:status', { closed: why, closedKey: metadata && metadata.messageKey, closedVars: metadata && metadata.messageVars });
       if (v.kind === 'camera' && why !== 'stopped') {
+        if (!v.ending && !quitting && !v.win.isDestroyed() && this.bridge.serial && (v.camRetries || 0) < 3) {
+          v.camRetries = (v.camRetries || 0) + 1;
+          const waitMs = 1200 + v.camRetries * 800;
+          v.error = `Reconnecting camera (${v.camRetries}/3)…`;
+          this.emit('change');
+          const token = (v.flips = (v.flips || 0) + 1);
+          setTimeout(() => {
+            if (v.flips !== token || v.ending || quitting || v.win.isDestroyed() || !this.bridge.serial) return;
+            v.error = '';
+            this._start(v, this._cameraOpts(v.facing || 'back')).catch((e) => {
+              v.error = e.message;
+              this.emit('change');
+            });
+          }, waitMs);
+          return;
+        }
         v.error = why;
         this.emit('change');
       }

@@ -35,8 +35,28 @@ async function acquire(name, wc) {
   return ok;
 }
 
+function waitHelperReady(ms = 2500) {
+  if (!helper) return Promise.resolve(false);
+  if (helper.proc) return Promise.resolve(true);
+  if (helper.stopped || helper.error) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      if (helper && helper.removeListener) helper.removeListener('ready', onReady);
+      resolve(v);
+    };
+    const onReady = () => finish(!!(helper && helper.proc));
+    const t = setTimeout(() => finish(!!(helper && helper.proc)), ms);
+    if (helper.on) helper.on('ready', onReady);
+  });
+}
+
 async function start() {
   try {
+    if (!helper.proc) await waitHelperReady(2500);
     const r = await helper.request('soundCapture', { on: true, pid: process.pid }, 8000);
     if (!r || !r.ok || typeof r.pipe !== 'string') throw new Error((r && r.error) || 'no capture');
     if (!consumers.size) { stopHelper(); return false; } // released while it started
@@ -49,13 +69,21 @@ async function start() {
     sock.on('error', () => {});
     sock.on('close', () => {
       sock = null;
+      applyMute();
       if (consumers.size) console.log('[sound] capture ended');
     });
     applyMute();
     return true;
   } catch (e) {
-    unsupported = e.message || String(e);
-    console.log('[sound] process loopback unavailable, using Chromium capture:', unsupported);
+    const msg = e.message || String(e);
+    // Only cache permanent OS incompatibility; transient helper restarts must retry next time so
+    // we never get permanently stuck on Chromium's loopback fallback (which glitches laptop speakers).
+    if (/20348|not supported|E_NOTIMPL|0x80004001/i.test(msg)) {
+      unsupported = msg;
+      console.log('[sound] process loopback unsupported on this Windows build, using Chromium capture:', msg);
+    } else {
+      console.log('[sound] process loopback temporarily unavailable, retrying next session:', msg);
+    }
     return false;
   }
 }

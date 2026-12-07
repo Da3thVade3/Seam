@@ -73,6 +73,47 @@ UI.tab({
     const hotkey = UI.select(Object.entries(UI.HOTKEYS).map(([value, label]) => ({ value, label })), (v) => UI.api.setKeys({ hotkey: v }));
     const hotkeyCard = UI.card(t('Hotkey'), [UI.row(t('Hotkey'), t('Double-tap to turn cursor sharing on or off'), [hotkey])]);
     const jump = UI.jumpCard ? UI.jumpCard() : null; // Multi-device: Jump to a device (shared/ui-jump.js)
+    // Draggable screen-position map right here in Screen & Input › Mouse (mirrors Multi-device › Layout)
+    // so users can drag screens without hunting inside Settings › Multi-device.
+    let lastState = null;
+    let mapSelected = null;
+    const posMap = typeof MonitorMap !== 'undefined' ? MonitorMap.create({
+      select: (id) => { mapSelected = id; if (lastState) drawPosMap(lastState); },
+      move: (id, x, y, snap) => api.moveOnMap && api.moveOnMap(id, x, y, snap),
+    }) : null;
+    const posResetBtn = UI.button(t('Line up again'), () => api.resetMap && api.resetMap(), 'small');
+    const posActions = UI.el('div', { class: 'mm-actions' }, [posResetBtn]);
+    const posHint = UI.note('info', t('Drag a device to where it sits on your desk. The pointer crosses where the monitors touch (the lit lines).'));
+    const posSkipSw = UI.switch((v) => api.setMapSkip && api.setMapSkip(v), { label: t('Skip computers that are not connected') });
+    const posSkipRow = UI.row(t('Skip computers that are not connected'), '', [posSkipSw]);
+    const posWholeSw = UI.switch((v) => { if (mapSelected && api.setMapWhole) api.setMapWhole(mapSelected, v); }, { label: t('Uses the whole edge') });
+    const posWholeRow = UI.row('', t('The full side of the monitor it touches leads to it, scaled along the edge. Off: only where the monitors meet'), [posWholeSw], { literal: true });
+    const posPickRow = UI.row(t('Whole edge'), t('Select a device on the map to let it use the whole edge of the monitor it touches'), []);
+    const posWholeBox = UI.el('div', { class: 'whole-edge' }, [posWholeRow, posPickRow]);
+    const posCard = posMap ? UI.card(t('Screen positions'), [posMap.el, posActions, posHint, posSkipRow, posWholeBox], { cls: 'keep-on' }) : null;
+    function drawPosMap(s) {
+      if (!posMap || !posCard) return;
+      const lay = s && s.layout;
+      if (!lay || !lay.map || !s.device) { posCard.hidden = true; return; }
+      posCard.hidden = false;
+      const people = new Map([[s.device.id, { name: s.device.name || t('This PC'), os: 'win', connected: true, self: true }]]);
+      for (const d of s.peers || []) {
+        if (d && d.id) people.set(d.id, { name: d.name || d.id.slice(0, 8), os: d.os, connected: !!d.connected, self: false, via: d.state === 'via' });
+      }
+      posMap.draw(lay.map, people, s.device.id);
+      posResetBtn.hidden = !lay.map.arranged;
+      const skip = lay.map.skip !== false;
+      posSkipSw.set(skip);
+      posSkipRow.setHint(skip ? t('On: the pointer goes past a computer that is not connected, to the device on its far side')
+        : t('Off: the pointer stops at a computer that is not connected (a red line)'));
+      const ok = !!(mapSelected && mapSelected !== s.device.id && people.has(mapSelected) && (lay.map.world || {})[mapSelected]);
+      posWholeRow.hidden = !ok;
+      posPickRow.hidden = ok;
+      if (ok) {
+        posWholeRow.label.textContent = t('{name} uses the whole edge', { name: people.get(mapSelected).name });
+        posWholeSw.set(new Set(lay.map.whole || []).has(mapSelected));
+      }
+    }
     body.append(
       // Groups, as General's list; one shows only while it has something.
       UI.groupedSections([
@@ -82,8 +123,8 @@ UI.tab({
           hotkeyCard,
         ] },
         { id: 'screen', title: t('Screen'), cards: [
+          posCard,
           jump && jump.el,
-          UI.note('info', t('Which device each edge of the screen leads to: Multi-device › Layout.')),
           portals && portals.el,
         ] },
         { id: 'feel', title: t('Look and feel'), cards: [
@@ -99,7 +140,9 @@ UI.tab({
     );
 
     function render(s) {
+      lastState = s;
       hotkey.set((s.keys && s.keys.hotkey) || 'AltRight');
+      drawPosMap(s);
       if (jump) jump.update(s);
       if (s.net) {
         bleInputOn = s.net.bleInput === true;

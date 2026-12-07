@@ -38,8 +38,8 @@
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "user32.lib")
 
-// {6B1E1D2A-5C3F-4E8B-9A71-2D4F0C8E7B15}: UnlockSetup.Clsid in Unlock.cs.
-static const CLSID CLSID_TwinDeskUnlock = { 0x6b1e1d2a, 0x5c3f, 0x4e8b, { 0x9a, 0x71, 0x2d, 0x4f, 0x0c, 0x8e, 0x7b, 0x15 } };
+// {9C4A2E71-8B3D-4F12-A605-7E1D3B9F4C28}: UnlockSetup.Clsid in Unlock.cs (Seam side-by-side CLSID).
+static const CLSID CLSID_TwinDeskUnlock = { 0x9c4a2e71, 0x8b3d, 0x4f12, { 0xa6, 0x05, 0x7e, 0x1d, 0x3b, 0x9f, 0x4c, 0x28 } };
 
 static LONG g_refs = 0;
 static HINSTANCE g_inst = NULL;
@@ -140,9 +140,9 @@ class Pipe {
   bool Open()
   {
     for (int i = 0; i < 2; i++) {
-      h = CreateFileW(L"\\\\.\\pipe\\TwinDesk.unlock", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, NULL);
+      h = CreateFileW(L"\\\\.\\pipe\\Seam.unlock", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, NULL);
       if (h != INVALID_HANDLE_VALUE) break;
-      if (GetLastError() != ERROR_PIPE_BUSY || !WaitNamedPipeW(L"\\\\.\\pipe\\TwinDesk.unlock", 500)) return false;
+      if (GetLastError() != ERROR_PIPE_BUSY || !WaitNamedPipeW(L"\\\\.\\pipe\\Seam.unlock", 500)) return false;
     }
     if (h == INVALID_HANDLE_VALUE) return false;
     if (!OurServer(h)) { Close(); return false; }
@@ -351,7 +351,7 @@ class Credential : public ICredentialProviderCredential2 {
   }
   IFACEMETHODIMP GetStringValue(DWORD f, PWSTR *v)
   {
-    if (f == F_TITLE) return Dup(L"TwinDesk", v);
+    if (f == F_TITLE) return Dup(L"Seam", v);
     if (f == F_STATUS) { EnterCriticalSection(&cs_); HRESULT hr = Dup(status_.c_str(), v); LeaveCriticalSection(&cs_); return hr; }
     return E_INVALIDARG;
   }
@@ -410,7 +410,7 @@ class Credential : public ICredentialProviderCredential2 {
     if (st == STATUS_LOGON_FAILURE || st == STATUS_WRONG_PASSWORD) {
       Pipe p;
       if (p.Open()) p.Write("{\"op\":\"bad\",\"sid\":" + JsonQuote(Narrow(sid_)) + "}");
-      if (text) Dup(L"Windows didn’t accept the password: add the phone again in TwinDesk", text);
+      if (text) Dup(L"Windows didn’t accept the password: add the phone again in Seam", text);
       if (icon) *icon = CPSI_ERROR;
     }
     return S_OK;
@@ -448,7 +448,7 @@ class Credential : public ICredentialProviderCredential2 {
   void Take()
   {
     Pipe p;
-    if (!p.Open()) { Status(L"TwinDesk’s Full KVM service isn’t running"); return; }
+    if (!p.Open()) { Status(L"Seam’s Full KVM service isn’t running"); return; }
     p.Write("{\"op\":\"take\",\"sid\":" + JsonQuote(Narrow(sid_)) + ",\"why\":\"" + (cpus_ == CPUS_UNLOCK_WORKSTATION ? "unlock" : "logon") + "\"}");
     std::string line;
     ULONGLONG until = GetTickCount64() + 35000;
@@ -553,10 +553,10 @@ class Provider : public ICredentialProvider, public ICredentialProviderSetUserAr
     if (!d) return E_OUTOFMEMORY;
     ZeroMemory(d, sizeof *d);
     d->dwFieldID = i;
-    const wchar_t *label = L"TwinDesk";
+    const wchar_t *label = L"Seam";
     switch (i) {
       case F_TILE: d->cpft = CPFT_TILE_IMAGE; d->guidFieldType = CPFG_CREDENTIAL_PROVIDER_LOGO; break;
-      case F_TITLE: d->cpft = CPFT_LARGE_TEXT; d->guidFieldType = CPFG_CREDENTIAL_PROVIDER_LABEL; label = L"TwinDesk Biometric unlock"; break;
+      case F_TITLE: d->cpft = CPFT_LARGE_TEXT; d->guidFieldType = CPFG_CREDENTIAL_PROVIDER_LABEL; label = L"Seam Biometric unlock"; break;
       case F_STATUS: d->cpft = CPFT_SMALL_TEXT; label = L"Status"; break;
       default: d->cpft = CPFT_SUBMIT_BUTTON; label = L"Unlock"; break;
     }

@@ -37,8 +37,21 @@
   }
   // The camera picked at the top (Multi-device), else the first one there.
   const picked = (s) => { const list = sources(s); const from = (s.camera || {}).from; return list.find((d) => d.id === from) || list[0] || null; };
+  const pickedPhone = (s) => {
+    const p = isMesh() ? picked(s) : null;
+    if (!p || p.kind !== 'android') return null;
+    return ((s.phone && s.phone.phones) || []).find((x) => x.id === p.id) || null;
+  };
   const adbPhone = (s) => (isMesh() ? !!(picked(s) && picked(s).kind === 'android') : UI.deviceKind(s) === 'android'); // shared/ui-kinds.js (s.client is the Mac's alone: the PC and Linux sent an iPhone's through ADB)
-  const phoneCam = (s) => ((s.phone && s.phone.bridge && s.phone.bridge.windows) || []).find((w) => w.kind === 'camera') || null;
+  const phoneCam = (s) => {
+    const pp = pickedPhone(s);
+    if (pp && Array.isArray(pp.windows)) return pp.windows.find((w) => w.kind === 'camera') || null;
+    if (isMesh()) {
+      const p = picked(s);
+      if (p && s.phone && s.phone.activeId && p.id !== s.phone.activeId) return null;
+    }
+    return ((s.phone && s.phone.bridge && s.phone.bridge.windows) || []).find((w) => w.kind === 'camera') || null;
+  };
   const running = (s) => (adbPhone(s) ? !!phoneCam(s) : !!(s.camera && s.camera.viewing));
   const sourceName = (s) => (isMesh() ? (picked(s) || {}).name || '' : '');
   // {name}: the camera picked at the top in Multi-device, else the device in session.
@@ -55,6 +68,11 @@
     const c = s.camera || {};
     if (adbPhone(s)) {
       const ph = s.phone || {};
+      const pp = pickedPhone(s);
+      if (pp) {
+        if (pp.state !== 'ready') return tr('Needs wireless debugging: set it up on the Phone page');
+        return '';
+      }
       if (!ph.connected) return tr('Not connected');
       if (!ph.bridge || ph.bridge.state !== 'ready') return tr('Needs wireless debugging: set it up on the Phone page');
       return '';
@@ -75,8 +93,9 @@
     if (!s) return;
     const p = isMesh() ? picked(s) : null;
     if (adbPhone(s)) {
-      if (on && p && UI.api.phonePick) UI.api.phonePick(p.id); // the Mac: that phone's camera
-      UI.api.phoneCamera(on, on ? { facing, show } : undefined);
+      const phoneId = p ? p.id : undefined;
+      if (on && p && UI.api.phonePick) UI.api.phonePick(p.id); // select that phone's stack
+      UI.api.phoneCamera(on, on ? { facing, show, ...(phoneId ? { phoneId } : {}) } : (phoneId ? { phoneId } : undefined));
     } else UI.api.camera({ do: on ? 'view' : 'close', show, ...(on && p ? { id: p.id } : {}) });
   }
 
@@ -116,10 +135,14 @@
         });
       }
 
+      const phoneOpts = (extra) => {
+        const p = cur && isMesh() ? picked(cur) : null;
+        return p && p.kind === 'android' ? { ...extra, phoneId: p.id } : extra;
+      };
       const facingSeg = UI.segmented([{ value: 'back', label: window.I18n ? tr('camera.back') : 'Back' }, { value: 'front', label: window.I18n ? tr('camera.front') : 'Front' }], (v) => {
         facing = v;
         facingSeg.set(v);
-        if (cur && running(cur)) api.phoneCamera(true, { facing: v }); // switches in the same window
+        if (cur && running(cur)) api.phoneCamera(true, phoneOpts({ facing: v })); // switches in the same window
       });
       facingSeg.set(facing);
       const rotate = UI.button(tr('Rotate'), () => cam({ do: 'rotate' }));
@@ -132,13 +155,13 @@
       // camera its quality, light and zoom; Snapshot saves the picture as it shows here.
       const mirror = UI.switch((v) => cam({ do: 'mirror', on: v }), { label: tr('Mirror') });
       const mirrorRow = UI.row(tr('Mirror'), tr('Flipped left to right, as in a mirror: here, in its window and in the virtual camera'), [mirror]);
-      const quality = UI.segmented([{ value: '1280', label: '720p' }, { value: '1920', label: '1080p' }, { value: '3840', label: '4K' }], (v) => { qual = Number(v); api.phoneCamera(true, { quality: qual }); });
+      const quality = UI.segmented([{ value: '1280', label: '720p' }, { value: '1920', label: '1080p' }, { value: '3840', label: '4K' }], (v) => { qual = Number(v); api.phoneCamera(true, phoneOpts({ quality: qual })); });
       let qual = 1920;
       const qualityRow = UI.row(tr('Quality'), tr('The phone picks its nearest size. Higher needs a good connection'), [quality.el]);
-      const light = UI.button(tr('Light'), () => api.phoneCamera(true, { do: 'torch' }));
-      const zoomOut = UI.button('−', () => api.phoneCamera(true, { do: 'zoomOut' }));
+      const light = UI.button(tr('Light'), () => api.phoneCamera(true, phoneOpts({ do: 'torch' })));
+      const zoomOut = UI.button('−', () => api.phoneCamera(true, phoneOpts({ do: 'zoomOut' })));
       zoomOut.title = tr('Zoom out');
-      const zoomIn = UI.button('+', () => api.phoneCamera(true, { do: 'zoomIn' }));
+      const zoomIn = UI.button('+', () => api.phoneCamera(true, phoneOpts({ do: 'zoomIn' })));
       zoomIn.title = tr('Zoom in');
       const snap = UI.button(tr('Snapshot'), () => {
         if (!img.src || img.hidden) return;
@@ -152,6 +175,7 @@
       const fromSel = UI.select([], (v) => {
         const s = cur;
         if (s && running(s)) start(false);
+        if (v && UI.api.phonePick && s && (s.peers || []).some((d) => d && d.id === v && d.os === 'android')) UI.api.phonePick(v);
         cam({ do: 'from', id: v });
       });
       fromSel.el.setAttribute('aria-label', tr('Receive a camera from'));
@@ -284,7 +308,7 @@
                 : v.ready && v.live ? tr('Sharing now: in Zoom, Teams, the browser…, choose only {camera} as the camera', { camera: vName })
                   : v.ready ? tr('Ready: the camera running here goes to {camera}. Choose only that one in the app you call from', { camera: vName })
                     : v.on ? tr(v.message || 'Not installed')
-                      : tr(v.message || '') || tr('Off: the picture stays in TwinDesk. On: it’s also {camera}, a camera other apps can pick', { camera: vName }));
+                      : tr(v.message || '') || tr('Off: the picture stays in Seam. On: it’s also {camera}, a camera other apps can pick', { camera: vName }));
 
         // This computer's own camera (not with a phone).
         ourCard.hidden = phone && !isMesh();

@@ -125,6 +125,7 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneUnmount: call('phoneUnmount'),
   phonePair: call('phonePair'),
   phoneScreen: call('phoneScreen'),
+  phonePick: call('phonePick'),
   phoneCamera: call('phoneCamera'),
   takePhoto: call('takePhoto'),
   scanDocument: call('scanDocument'),

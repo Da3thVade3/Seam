@@ -1629,18 +1629,36 @@ function statusLine(s) {
 
 // ---- windows and tray ----
 
+function isBoundsVisible(b, displays) {
+  if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return false;
+  const w = Math.max(200, Number(b.width) || 640);
+  const h = Math.max(200, Number(b.height) || 480);
+  return (displays || []).some((d) => {
+    const a = d && d.workArea;
+    if (!a) return false;
+    const ox = Math.min(b.x + w, a.x + a.width) - Math.max(b.x, a.x);
+    const oy = Math.min(b.y + h, a.y + a.height) - Math.max(b.y, a.y);
+    return ox >= 80 && oy >= 80;
+  });
+}
+
 // The main window exists only while it's open: closing it (to the tray) frees its page, about
 // 50-100 MB; opening it again makes it anew (showMain).
 function createMainWindow(tab) {
   const b = settings.windows.main || {};
-  const wa = (require('electron').screen && require('electron').screen.getPrimaryDisplay().workAreaSize) || { width: 1280, height: 800 };
+  const es = require('electron').screen;
+  const primary = es && es.getPrimaryDisplay ? es.getPrimaryDisplay() : null;
+  const wa = (primary && primary.workAreaSize) || { width: 1280, height: 800 };
+  const displays = es && es.getAllDisplays ? es.getAllDisplays() : [];
   const defW = Math.min(1040, Math.max(760, Math.round(wa.width * 0.78)));
   const defH = Math.min(740, Math.max(540, Math.round(wa.height * 0.82)));
+  const winW = Math.min(b.width || defW, wa.width);
+  const winH = Math.min(b.height || defH, wa.height);
+  const visible = isBoundsVisible({ x: b.x, y: b.y, width: winW, height: winH }, displays);
   mainWin = new BrowserWindow({
-    width: Math.min(b.width || defW, wa.width),
-    height: Math.min(b.height || defH, wa.height),
-    x: b.x,
-    y: b.y,
+    width: winW,
+    height: winH,
+    ...(visible ? { x: b.x, y: b.y } : { center: true }),
     minWidth: 640,
     minHeight: 480,
     title: 'Seam',
@@ -1674,8 +1692,10 @@ function createMainWindow(tab) {
 // A new language restarts TwinDesk: every window then loads English and that language only
 // (shared/lang/pick.js), not every catalog. Settings are already saved (synchronously).
 function changeLanguage() {
+  try { app.releaseSingleInstanceLock(); } catch {}
   app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--hidden') }); // the window shows
   app.quit();
+  setTimeout(() => app.exit(0), 1800).unref();
 }
 
 function saveBounds() {
@@ -1694,6 +1714,9 @@ function goTab(tab) {
 function showMain() {
   if (!mainWin || mainWin.isDestroyed()) return void createMainWindow();
   if (mainWin.isMinimized()) mainWin.restore();
+  const es = require('electron').screen;
+  const displays = es && es.getAllDisplays ? es.getAllDisplays() : [];
+  if (displays.length && !isBoundsVisible(mainWin.getBounds(), displays)) mainWin.center();
   mainWin.show();
   mainWin.focus();
 }
@@ -1742,7 +1765,7 @@ function updateTray(s = buildState()) {
   const sharing = s.pcScreen.mode !== 'off';
   const found = s.found.filter((d) => !s.peer || d.id !== s.peer.id);
   const rtt = connected && s.link.rtt != null ? ' · ' + s.link.rtt + ' ms' : '';
-  tray.setToolTip('TwinDesk: ' + statusLine(s));
+  tray.setToolTip('Seam: ' + statusLine(s));
   // Rebuild only when something in the menu changed (state pushes are frequent).
   const watching = screen.sentAccept === true;
   const host = s.paired && s.paired.macName;
@@ -1838,6 +1861,10 @@ app.on('before-quit', () => {
   if (hub && hub.phoneNet) hub.phoneNet.close(); // this computer's proxy as it was (shared/phonenet.js)
   if (callwin) callwin.close();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper
+  if (tray) { try { tray.destroy(); } catch {} tray = null; }
+  for (const w of BrowserWindow.getAllWindows()) { try { if (!w.isDestroyed()) w.destroy(); } catch {} }
+  try { app.releaseSingleInstanceLock(); } catch {}
+  setTimeout(() => app.exit(0), 2000).unref();
 });
 
 // Closing the main window only hides it; the app lives in the tray until Quit.

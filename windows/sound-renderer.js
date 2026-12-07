@@ -22,8 +22,8 @@ function opusStereo(sdp) {
   if (!m) return sdp;
   const pt = m[1];
   const re = new RegExp('a=fmtp:' + pt + ' ([^\\r\\n]*)');
-  const extra = 'stereo=1;sprop-stereo=1;maxaveragebitrate=128000';
-  return re.test(sdp) ? sdp.replace(re, (all, p) => 'a=fmtp:' + pt + ' ' + p.split(';').filter((x) => !/^(stereo|sprop-stereo|maxaveragebitrate)=/.test(x)).concat(extra).join(';'))
+  const extra = 'stereo=1;sprop-stereo=1;maxaveragebitrate=128000;minptime=10;useinbandfec=1';
+  return re.test(sdp) ? sdp.replace(re, (all, p) => 'a=fmtp:' + pt + ' ' + p.split(';').filter((x) => !/^(stereo|sprop-stereo|maxaveragebitrate|minptime|useinbandfec)=/.test(x)).concat(extra).join(';'))
     : sdp.replace(m[0], m[0] + '\r\na=fmtp:' + pt + ' ' + extra);
 }
 
@@ -77,7 +77,7 @@ function closeRecv() {
 async function helperSound() {
   const actx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
   await actx.audioWorklet.addModule('pcm-worklet.js');
-  const player = new AudioWorkletNode(actx, 'pcm-player', { outputChannelCount: [2] });
+  const player = new AudioWorkletNode(actx, 'pcm-player', { outputChannelCount: [2], processorOptions: { lowLatency: true } });
   const dest = actx.createMediaStreamDestination();
   dest.channelCount = 2;
   player.connect(dest);

@@ -412,15 +412,28 @@ class PhoneBridge extends EventEmitter {
   }
 
   async _findDevice(address) {
-    const list = await this.adb.devices();
-    // On the USB cable (wired.js knows which device it is): that one, Wi-Fi or not.
-    const usb = this.wired && this.server.current && this.wired.serialOf(this.server.current.deviceId);
-    if (usb && list.some((x) => x.serial === usb && x.state === 'device')) return usb;
-    const d = (address && list.find((x) => x.state === 'device' && x.serial.startsWith(`${address}:`)))
-      // The address as a whole (an IPv6 one in brackets…): 192.168.8.17 isn't 192.168.8.175, another phone (#239).
-      || (address && list.find((x) => x.state === 'device' && new RegExp(`(^|[^0-9a-f.])${address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9a-f.])`, 'i').test(x.serial)))
-      || (process.env.TWINDESK_ADB_SERIAL && list.find((x) => x.serial === process.env.TWINDESK_ADB_SERIAL && x.state === 'device'));
-    if (d) return d.serial;
+    let list = await this.adb.devices();
+    const matchFrom = (items) => {
+      const usb = this.wired && this.server.current && this.wired.serialOf(this.server.current.deviceId);
+      if (usb && items.some((x) => x.serial === usb && x.state === 'device')) return usb;
+      const d = (address && items.find((x) => x.state === 'device' && x.serial.startsWith(`${address}:`)))
+        // The address as a whole (an IPv6 one in brackets…): 192.168.8.17 isn't 192.168.8.175, another phone (#239).
+        || (address && items.find((x) => x.state === 'device' && new RegExp(`(^|[^0-9a-f.])${address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9a-f.])`, 'i').test(x.serial)))
+        || (process.env.TWINDESK_ADB_SERIAL && items.find((x) => x.serial === process.env.TWINDESK_ADB_SERIAL && x.state === 'device'));
+      return d ? d.serial : null;
+    };
+    const found = matchFrom(list);
+    if (found) return found;
+    // If AdbTrack's cached list missed a newly connected ip:5555 device, refresh directly from `adb devices`.
+    if (address && this.adb.track && this.adb.track.list) {
+      const fresh = await this.adb.run(['devices'], { timeout: 4000 }).catch(() => null);
+      if (fresh && fresh.out) {
+        const parsed = require('../../shared/adbtrack.js').parse(fresh.out.split('\n').slice(1).join('\n'));
+        const f2 = matchFrom(parsed);
+        if (f2) return f2;
+        list = parsed;
+      }
+    }
     // Plugged in with a USB cable: the same phone if its Wi-Fi address is the one on the link.
     for (const x of list.filter((y) => y.state === 'device' && !/[:]/.test(y.serial) && !y.serial.startsWith('emulator-'))) {
       const r = await this.adb.shell(x.serial, 'ip -4 addr show wlan0', { timeout: 4000 });

@@ -124,6 +124,12 @@ class Session extends EventEmitter {
     if (opts.cameraHighSpeed) args.push('camera_high_speed=true');
     if (opts.cameraAspectRatio) args.push(`camera_ar=${opts.cameraAspectRatio}`);
     if (opts.cameraTorch) args.push('camera_torch=true');
+    // Clean up any lingering camera server process on the phone before opening Camera2, otherwise
+    // Android hits its system-wide open-camera limit or fires CAMERA_DISCONNECTED.
+    if (opts.videoSource === 'camera') {
+      const killed = await adb.shell(serial, "pkill -f 'com\\.genymobile\\.scrcpy\\.Server.*video_source=camera'", { timeout: 3000 }).catch(() => ({ code: 1 }));
+      if (killed && killed.code === 0) await sleep(350);
+    }
     const cmd = `CLASSPATH=${this.jar} app_process / com.genymobile.scrcpy.Server ${VERSION} ${args.join(' ')}`;
     this.proc = adb.spawnShell(serial, cmd);
     const keep = (d) => {
@@ -329,7 +335,14 @@ class Session extends EventEmitter {
     if (this.proc) try { this.proc.kill(); } catch {}
     this._stopRelay();
     if (this.port) this.adb.unforward(this.serial, this.port);
-    if (this.jar) this.adb.shell(this.serial, `rm -f ${this.jar}`, { timeout: 5000 });
+    // Explicitly stop the remote app_process on Android so Camera2/displays are released immediately
+    // even when killing local adb.exe over Wi-Fi doesn't propagate SIGHUP.
+    if (this.scid && this.serial) {
+      const cleanup = `pkill -f 'scid=${this.scid}' 2>/dev/null; rm -f ${this.jar || ''}`;
+      this.adb.shell(this.serial, cleanup, { timeout: 5000 });
+    } else if (this.jar) {
+      this.adb.shell(this.serial, `rm -f ${this.jar}`, { timeout: 5000 });
+    }
     this.emit('closed', why, metadata);
   }
 

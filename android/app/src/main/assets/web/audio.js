@@ -14,8 +14,8 @@ function withOpus(sdp) {
   if (!pt) return sdp;
   return sdp.split('\r\n').map((l) => {
     if (!l.startsWith(`a=fmtp:${pt[1]} `)) return l;
-    const keep = l.slice(`a=fmtp:${pt[1]} `.length).split(';').filter((x) => x && !/^(stereo|sprop-stereo|maxaveragebitrate)=/.test(x));
-    return `a=fmtp:${pt[1]} ${[...keep, 'stereo=1', 'sprop-stereo=1', 'maxaveragebitrate=128000'].join(';')}`;
+    const keep = l.slice(`a=fmtp:${pt[1]} `.length).split(';').filter((x) => x && !/^(stereo|sprop-stereo|maxaveragebitrate|minptime|useinbandfec)=/.test(x));
+    return `a=fmtp:${pt[1]} ${[...keep, 'stereo=1', 'sprop-stereo=1', 'maxaveragebitrate=128000', 'minptime=10', 'useinbandfec=1'].join(';')}`;
   }).join('\r\n');
 }
 
@@ -33,6 +33,7 @@ async function onOffer(m) {
   me.pc = pc;
   pc.ontrack = (e) => {
     if (e.receiver.jitterBufferTarget !== undefined) e.receiver.jitterBufferTarget = 0;
+    if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
     out.srcObject = new MediaStream([e.track]);
     out.play().catch(() => {});
   };

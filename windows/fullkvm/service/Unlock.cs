@@ -299,7 +299,7 @@ namespace TwinDesk.FullKvm
     // provider's pipe.
     class Unlock
     {
-        const string PipeName = "TwinDesk.unlock";
+        const string PipeName = "Seam.unlock";
         const int ChallengeMs = 60000, WaitMs = 30000, ApprovedMs = 15000, FailMax = 5;
         static readonly TimeSpan FailWindow = TimeSpan.FromMinutes(15);
 
@@ -338,7 +338,7 @@ namespace TwinDesk.FullKvm
             lock (gate)
             {
                 reach = new HashSet<string>();
-                foreach (Challenge c in open.Values) if (c.waiter != null) Finish(c.waiter, false, null, "TwinDesk isn’t running");
+                foreach (Challenge c in open.Values) if (c.waiter != null) Finish(c.waiter, false, null, "Seam isn’t running");
                 open.Clear();
             }
         }
@@ -637,7 +637,7 @@ namespace TwinDesk.FullKvm
                     foreach (UnlockKey k in u.keys) if (reach.Contains(k.id)) { keys.Add(k.id); wrapped[k.id] = k.wrapped; }
                     Dictionary<string, object> ev = new Dictionary<string, object>();
                     ev["event"] = "unlockAsk"; ev["nonce"] = nonce; ev["user"] = u.user; ev["why"] = open[nonce].why; ev["keys"] = keys; ev["wrapped"] = wrapped;
-                    if (!svc.ToClient(Win.Json.Serialize(ev))) { open.Remove(nonce); Line(p, "{\"ok\":false,\"why\":\"TwinDesk isn’t running\"}"); return; }
+                    if (!svc.ToClient(Win.Json.Serialize(ev))) { open.Remove(nonce); Line(p, "{\"ok\":false,\"why\":\"Seam isn’t running\"}"); return; }
                     Line(p, "{\"wait\":" + Win.Json.Serialize(names) + "}");
                     Log.Line("unlock: the lock screen asks the phone");
                 }
@@ -677,7 +677,7 @@ namespace TwinDesk.FullKvm
     // --apply unlock-add / unlock-remove (an administrator), and what the provider's registration needs.
     static class UnlockSetup
     {
-        public const string Clsid = "{6B1E1D2A-5C3F-4E8B-9A71-2D4F0C8E7B15}";
+        public const string Clsid = "{9C4A2E71-8B3D-4F12-A605-7E1D3B9F4C28}";
         static string Dll { get { return Path.Combine(Path.GetDirectoryName(Paths.Exe), "TwinDeskUnlock.dll"); } }
 
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -692,7 +692,7 @@ namespace TwinDesk.FullKvm
             catch (Exception) { Console.Error.WriteLine("Nothing to add"); return 2; }
             if (s == null) return 2;
             string user = Str(s, "user"), domain = Str(s, "domain"), password = Str(s, "password"), key = Str(s, "key"), pub = Str(s, "pub"), kind = Str(s, "kind"), name = Str(s, "name"), kb = Str(s, "k"), wrapped = Str(s, "wrapped");
-            if (user.Length == 0 || key.Length < 8 || key.Length > 64 || UnlockCrypto.Fingerprint(pub).Length == 0 || wrapped.Length < 40 || wrapped.Length > 1000) { Console.Error.WriteLine("The phone’s key isn’t one TwinDesk can use"); return 2; }
+            if (user.Length == 0 || key.Length < 8 || key.Length > 64 || UnlockCrypto.Fingerprint(pub).Length == 0 || wrapped.Length < 40 || wrapped.Length > 1000) { Console.Error.WriteLine("The phone’s key isn’t one Seam can use"); return 2; }
             byte[] k;
             try { k = Convert.FromBase64String(kb); } catch (Exception) { k = null; }
             if (k == null || k.Length != 32) return 2;
@@ -755,8 +755,8 @@ namespace TwinDesk.FullKvm
             if (on)
             {
                 if (!File.Exists(Dll)) throw new Exception("TwinDeskUnlock.dll is missing");
-                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(Cp + Clsid)) k.SetValue("", "TwinDesk Biometric unlock");
-                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(Cls + Clsid)) k.SetValue("", "TwinDesk Biometric unlock");
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(Cp + Clsid)) k.SetValue("", "Seam Biometric unlock");
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(Cls + Clsid)) k.SetValue("", "Seam Biometric unlock");
                 using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(Cls + Clsid + @"\InprocServer32"))
                 {
                     k.SetValue("", Dll);

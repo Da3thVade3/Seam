@@ -6,8 +6,14 @@
 'use strict';
 
 class PcmPlayer extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
+    const low = !!(options && options.processorOptions && options.processorOptions.lowLatency);
+    // Local WASAPI process loopback (local named pipe): 10 ms prime / 15 ms target / 40 ms max.
+    // Remote scrcpy Wi-Fi phone audio: 40 ms prime / 60 ms target / 160 ms max so it never crackles.
+    this.primeFrames = low ? 480 : 1920;
+    this.targetFrames = low ? 720 : 2880;
+    this.maxFrames = low ? 1920 : 7680;
     this.buf = new Float32Array(48000 * 2); // 1 s ring, interleaved
     this.r = 0;
     this.w = 0;
@@ -25,9 +31,8 @@ class PcmPlayer extends AudioWorkletProcessor {
       this.w = (this.w + 1) % cap;
     }
     this.n = Math.min(cap, this.n + frames);
-    const max = 7680; // 160 ms
-    if (this.n > max) {
-      const drop = this.n - 2880; // back to 60 ms
+    if (this.n > this.maxFrames) {
+      const drop = this.n - this.targetFrames;
       this.r = (this.r + drop) % cap;
       this.n -= drop;
     }
@@ -36,7 +41,7 @@ class PcmPlayer extends AudioWorkletProcessor {
   process(_inputs, outputs) {
     const [l, r] = outputs[0];
     const cap = this.buf.length >> 1;
-    if (!this.primed && this.n >= 1920) this.primed = true; // start once 40 ms is queued
+    if (!this.primed && this.n >= this.primeFrames) this.primed = true;
     for (let i = 0; i < l.length; i++) {
       if (this.primed && this.n > 0) {
         l[i] = this.buf[this.r * 2];

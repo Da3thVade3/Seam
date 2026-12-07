@@ -26,7 +26,7 @@ async function open(o) {
   if (source) ctx.createMediaStreamSource(await sourceStream()).connect(delay);
   else {
     await ctx.audioWorklet.addModule('pcm-worklet.js');
-    player = new AudioWorkletNode(ctx, 'pcm-player', { outputChannelCount: [2] });
+    player = new AudioWorkletNode(ctx, 'pcm-player', { outputChannelCount: [2], processorOptions: { lowLatency: true } });
     player.connect(delay);
   }
   delay.connect(gain).connect(ctx.destination);

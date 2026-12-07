@@ -73,9 +73,25 @@
         let biggest = list[0];
         for (const m of list) {
           if (m.w * m.h > biggest.w * biggest.h) biggest = m;
+        }
+        let secIdx = 1;
+        for (const m of list) {
           const s = document.createElement('span');
           s.className = 'mm-mon';
           Object.assign(s.style, { left: (m.x - gx) * scale + 'px', top: (m.y - gy) * scale + 'px', width: m.w * scale + 'px', height: m.h * scale + 'px' });
+          // Label secondary monitors on multi-monitor PCs (e.g. Extend display) so they aren't blank grey boxes.
+          if (list.length > 1 && m !== biggest && m.w * scale >= 48 && m.h * scale >= 28) {
+            secIdx++;
+            const sub = document.createElement('span');
+            sub.className = 'mm-mon-sub';
+            sub.textContent = m.label || I18n.t('Display {n}', { n: secIdx });
+            Object.assign(sub.style, {
+              position: 'absolute', inset: '0', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '10px', fontWeight: '500', opacity: '0.68', padding: '0 6px', textAlign: 'center',
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', pointerEvents: 'none',
+            });
+            s.append(sub);
+          }
           g.append(s);
         }
         const label = document.createElement('span');

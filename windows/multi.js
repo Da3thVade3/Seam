@@ -16,8 +16,12 @@ function set(value) {
   const m = store.read(FILE, {});
   if ((m.on === true) === !!value) return false;
   store.write(FILE, { ...m, on: !!value });
+  // Release the single-instance lock before relaunching so the new instance never collides with
+  // a slow teardown, and guarantee exit even if a hidden window or handle lingers.
+  try { app.releaseSingleInstanceLock(); } catch {}
   app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--hidden') }); // the window shows
   app.quit();
+  setTimeout(() => app.exit(0), 1800).unref();
   return true;
 }
 

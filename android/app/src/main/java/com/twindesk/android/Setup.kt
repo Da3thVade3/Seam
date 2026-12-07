@@ -99,7 +99,7 @@ fun SetupScreen(core: Core, ctx: Context, v: Int, done: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Logo(84)
-            Text(tr("Set up TwinDesk"), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = pal.text, modifier = Modifier.padding(top = 12.dp))
+            Text(tr("Set up Seam"), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = pal.text, modifier = Modifier.padding(top = 12.dp))
             Text(
                 tr("Allow these permissions so this device and your computer work together. You can change them at any time in General."),
                 color = pal.muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 22.dp),

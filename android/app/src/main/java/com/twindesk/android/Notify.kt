@@ -53,7 +53,7 @@ object Notify {
     fun channels(ctx: Context) {
         val n = nm(ctx)
         n.createNotificationChannel(NotificationChannel(CH_LINK, tr("Connection"), NotificationManager.IMPORTANCE_LOW).apply {
-            description = tr("Shown while TwinDesk is ready for your computer")
+            description = tr("Shown while Seam is ready for your computer")
             setShowBadge(false)
         })
         n.createNotificationChannel(NotificationChannel(CH_INVITE, tr("Pairing requests"), NotificationManager.IMPORTANCE_HIGH))
@@ -71,7 +71,7 @@ object Notify {
             description = tr("Your computer is sharing its screen with this phone")
         })
         n.createNotificationChannel(NotificationChannel(CH_UPDATES, tr("Updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = tr("A new version of TwinDesk on GitHub")
+            description = tr("A new version of Seam on GitHub")
         })
     }
 
@@ -124,7 +124,7 @@ object Notify {
             else -> {
                 b.setContentTitle(tr("Ready for your computer"))
                 val near = core.hosts().firstOrNull { core.isNear(it.id) }
-                b.setContentText(if (near != null) tr("{name} is nearby", "name" to near.name) else tr("Open TwinDesk on your computer to connect"))
+                b.setContentText(if (near != null) tr("{name} is nearby", "name" to near.name) else tr("Open Seam on your computer to connect"))
                 if (near != null) b.addAction(Notification.Action.Builder(null, tr("Connect to {name}", "name" to near.name), action(ctx, ActionReceiver.CONNECT, 13, near.id)).build())
             }
         }
@@ -138,7 +138,7 @@ object Notify {
             Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("{name} wants to pair", "name" to name))
-                .setContentText(tr("Open TwinDesk to compare the code"))
+                .setContentText(tr("Open Seam to compare the code"))
                 .setContentIntent(openApp(ctx))
                 .setAutoCancel(true)
                 .build(),
@@ -210,8 +210,8 @@ object Notify {
         val to = if (supported) Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS) else Intent(ctx, MainActivity::class.java)
         val open = PendingIntent.getActivity(ctx, 10, to.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = if (supported) tr("To use {name}’s mouse and keyboard without wireless debugging, turn on TwinDesk in Accessibility (Installed apps). Tap to open settings.", "name" to name)
-            else tr("This version of TwinDesk requires wireless debugging for the mouse and keyboard from {name}. Set up wireless debugging, then install the full version from the Phone page on {name}.", "name" to name)
+        val text = if (supported) tr("To use {name}’s mouse and keyboard without wireless debugging, turn on Seam in Accessibility (Installed apps). Tap to open settings.", "name" to name)
+            else tr("This version of Seam requires wireless debugging for the mouse and keyboard from {name}. Set up wireless debugging, then install the full version from the Phone page on {name}.", "name" to name)
         runCatching {
             nm(ctx).notify(ID_INPUT, Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
@@ -231,8 +231,8 @@ object Notify {
     fun sound(ctx: Context, name: String, screen: Boolean = false) {
         val start = PendingIntent.getActivity(ctx, 12, Intent(ctx, SoundActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = if (screen) tr("Without wireless debugging, TwinDesk shares the screen itself. Tap Start, then confirm. Stop it from this notification at any time.")
-            else tr("Without wireless debugging, TwinDesk captures the audio itself. Tap Start, then confirm. Apps that block capture stay silent.")
+        val text = if (screen) tr("Without wireless debugging, Seam shares the screen itself. Tap Start, then confirm. Stop it from this notification at any time.")
+            else tr("Without wireless debugging, Seam captures the audio itself. Tap Start, then confirm. Apps that block capture stay silent.")
         runCatching {
             nm(ctx).notify(ID_SOUND, Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
@@ -328,7 +328,7 @@ object Notify {
             ID_UPDATE,
             Notification.Builder(ctx, CH_UPDATES)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(tr("TwinDesk {latest} is ready to install", "latest" to latest))
+                .setContentTitle(tr("Seam {latest} is ready to install", "latest" to latest))
                 .setContentText(tr("Tap to update. Your settings and permissions stay."))
                 .setContentIntent(open)
                 .setAutoCancel(true)
@@ -347,7 +347,7 @@ object Notify {
             ID_UPDATE,
             Notification.Builder(ctx, CH_UPDATES)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(tr("TwinDesk {latest} is available", "latest" to latest))
+                .setContentTitle(tr("Seam {latest} is available", "latest" to latest))
                 .setContentText(if (inPlace) tr("You have {current}. Tap to update.", "current" to current) else tr("You have {current}. Tap to download the new version.", "current" to current))
                 .setContentIntent(open)
                 .setAutoCancel(true)

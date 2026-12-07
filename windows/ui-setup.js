@@ -22,13 +22,13 @@ UI.setup = (() => {
   const helperRow = UI.row(t('Mouse and keyboard helper'), '', [helperPill, helperDone]);
   const drvBtn = UI.button(t('Install'), () => api.installVdd(), 'small');
   const drvDone = done();
-  const drvRow = UI.row(t('TwinDesk virtual display'), '', [drvBtn, drvDone]);
+  const drvRow = UI.row(t('Seam virtual display'), '', [drvBtn, drvDone]);
 
   const page = el('section', { class: 'setup-page', hidden: true }, [
     el('div', { class: 'app-mark', attrs: { 'aria-hidden': 'true' } }),
-    el('h1', { text: t('Set up TwinDesk') }),
+    el('h1', { text: t('Set up Seam') }),
     el('p', { text: t('A few things before {me} can share with the other computer.') }),
-    UI.card('', [UI.row(t('Language'), t('Some pages are still in English. Changing the language restarts TwinDesk.'), [language])]),
+    UI.card('', [UI.row(t('Language'), t('Some pages are still in English. Changing the language restarts Seam.'), [language])]),
     UI.card('', [fwRow, helperRow, drvRow]),
     el('div', { class: 'setup-foot' }, [
       el('span', { class: 'hint', text: t('You can change these later in General and Display.') }),
@@ -55,7 +55,7 @@ UI.setup = (() => {
     const h = s.kvmState.helper;
     const helperBad = s.setup.missing.includes('helper');
     helperRow.hidden = !shown.has('helper');
-    helperRow.setHint(helperBad ? t('{message}. Restart TwinDesk if it stays like this.', { message: t(h) }) : '');
+    helperRow.setHint(helperBad ? t('{message}. Restart Seam if it stays like this.', { message: t(h) }) : '');
     helperPill.hidden = !helperBad;
     helperDone.hidden = helperBad;
 

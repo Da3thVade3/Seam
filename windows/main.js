@@ -866,7 +866,7 @@ function loadReZumeNow() {
     sendFile: (p, batch) => !!fileDrop.sendBatch([p], 'rezume', batch),
     expectFile: (batch, dir) => fileRecv.expectBatch(batch, dir || receivedDir(settings, app.getPath('downloads')), 0, true),
     // Documents opened in place (shared/rzlive.js), the chooser (shared/rzpick.js), and where copies go.
-    cacheDir: path.join(app.getPath('temp'), 'TwinDesk ReZume'),
+    cacheDir: path.join(app.getPath('temp'), 'Seam ReZume'),
     live: liveDocs(),
     pick: (o, ways) => require('../shared/rzpick.js').pick(o, ways, { peer: peerName(), language: i18n.locale }),
     adb: () => phoneAdb(phone && phone.bridge),
@@ -1511,7 +1511,7 @@ function buildState() {
     peerCtl: !P.isPhoneOs(link.peerOs) && devctl ? devctl.view : null, // a computer's controls on Overview
     iosSign: iosSign ? iosSign.view : null, // TwinDesk iPhone
     mount: { ...(phoneDrive ? phoneDrive.view : {}), on: settings.mount.on },
-    drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder },
+    drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'Seam Drive'), custom: !!settings.drive.folder },
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
     pads: padShare ? padShare.view() : null, // Camera & Controller › Controller (shared/pad-share.js)
     drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
@@ -1640,7 +1640,7 @@ function createMainWindow(tab) {
     y: b.y,
     minWidth: 720,
     minHeight: 480,
-    title: 'TwinDesk',
+    title: 'Seam',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
     show: false,
@@ -1724,7 +1724,7 @@ function checkTaskbar() {
 
 function createTray() {
   tray = new Tray(trayIcon());
-  tray.setToolTip('TwinDesk');
+  tray.setToolTip('Seam');
   tray.on('click', showMain);
   checkTaskbar();
   updateTray();
@@ -1791,7 +1791,7 @@ function updateTray(s = buildState()) {
     lookAgain: () => discovery.probe(),
     again: again ? { label: s.link.busy ? t('Take Over {name}', { name: host }) : t('Connect to {name}', { name: host }), click: () => link.connect(true) } : null,
     disconnect: connected ? { label: t('Disconnect {name}', { name }), click: () => { proximityLock?.cancel(); link.disconnect(); } } : null,
-    update: s.updates && s.updates.available ? { label: t('Download TwinDesk {version}…', { version: s.updates.latest }), click: showUpdateWindow } : null,
+    update: s.updates && s.updates.available ? { label: t('Download Seam {version}…', { version: s.updates.latest }), click: showUpdateWindow } : null,
     rezume: rezumeItems(),
     fileShelf: showFileShelf,
     open: showMain,

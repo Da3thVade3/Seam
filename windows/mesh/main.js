@@ -1732,7 +1732,7 @@ function buildState() {
     phone: phone ? { ...phone.view, settings: settings.phone, ...meshPhoneCtl() } : null,
     peerCtl: devctl && !selectedIsPhone() ? devctl.view : null, // a computer's controls on Overview
     mount: { ...(phoneDrive ? phoneDrive.view : {}), on: settings.mount.on },
-    drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder }, // File Sharing › TwinDesk Drive
+    drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'Seam Drive'), custom: !!settings.drive.folder }, // File Sharing › Seam Drive
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
     drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
@@ -1821,7 +1821,7 @@ function createMainWindow() {
     y: b.y,
     minWidth: 720,
     minHeight: 480,
-    title: 'TwinDesk',
+    title: 'Seam',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
     show: false,
@@ -1907,7 +1907,7 @@ function checkTaskbar() {
 
 function createTray() {
   tray = new Tray(trayIcon());
-  tray.setToolTip('TwinDesk');
+  tray.setToolTip('Seam');
   tray.on('click', showMain);
   checkTaskbar();
   updateTray();
@@ -1972,7 +1972,7 @@ function updateTray(s = buildState()) {
     } })),
     byAddress: () => goTab('connection'),
     lookAgain: () => discovery.probe(),
-    update: s.updates && s.updates.available ? { label: t('Download TwinDesk {version}…', { version: s.updates.latest }), click: showUpdateWindow } : null,
+    update: s.updates && s.updates.available ? { label: t('Download Seam {version}…', { version: s.updates.latest }), click: showUpdateWindow } : null,
     fileShelf: showFileShelf,
     open: showMain,
     log: () => require('../../shared/applog.js').open(),
@@ -2061,7 +2061,7 @@ function loadReZumeNow() {
     detect: () => act.detect(),
     appIcon: (exe) => (path.isAbsolute(exe) ? act.appIcon(exe) : ''),
     open: { url: (u) => shell.openExternal(u), file: (f) => shell.openPath(f), phoneApp: (pkg, n) => { const u = solo(); if (u) u.views.openApp(pkg, n || (u.phone.apps.find((a) => a.id === pkg) || {}).name); } },
-    cacheDir: path.join(app.getPath('temp'), 'TwinDesk ReZume'),
+    cacheDir: path.join(app.getPath('temp'), 'Seam ReZume'),
     pick: (o, ways) => require('../../shared/rzpick.js').pick(o, ways, { peer: name(), language: i18n.locale }),
     adb: () => { const u = solo(); return phoneAdb(u && u.bridge); },
     phoneApps: () => { const u = solo(); return (u && u.phone.apps) || []; },

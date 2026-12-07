@@ -168,7 +168,7 @@ async function main() {
   }
   copyDeps(Object.keys(pkg.dependencies || {}));
   fs.writeFileSync(path.join(STAGE, 'package.json'), JSON.stringify({
-    name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description,
+    name: pkg.name, productName: pkg.productName, version: pkg.version, ...(pkg.displayVersion ? { displayVersion: pkg.displayVersion } : {}), description: pkg.description,
     license: pkg.license, author: 'inukaasith', main: 'windows/main.js', dependencies: pkg.dependencies,
   }, null, 2));
 

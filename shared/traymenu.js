@@ -63,7 +63,7 @@ function template(m) {
   const status = { label: m.status, enabled: false };
   const shelf = m.fileShelf && on(m, 'files') ? [{ label: t('File Shelf'), click: m.fileShelf }] : [];
   if (!m.connected) {
-    return [status, ...(m.again ? [m.again] : []), connectTo(m, t), sep, ...shelf, { label: t('Open TwinDesk…'), click: m.open }, { label: t('Quit TwinDesk'), click: m.quit }];
+    return [status, ...(m.again ? [m.again] : []), connectTo(m, t), sep, ...shelf, { label: t('Open Seam…'), click: m.open }, { label: t('Quit Seam'), click: m.quit }];
   }
   return [
     status,
@@ -76,8 +76,8 @@ function template(m) {
     sep,
     ...(m.update ? [m.update] : []),
     ...shelf,
-    { label: t('Open TwinDesk…'), click: m.open },
-    { label: t('Quit TwinDesk'), click: m.quit },
+    { label: t('Open Seam…'), click: m.open },
+    { label: t('Quit Seam'), click: m.quit },
   ];
 }
 
@@ -87,7 +87,7 @@ function template(m) {
 function appMenu(m) {
   const t = m.t || ((text) => text);
   const app = {
-    label: 'TwinDesk',
+    label: 'Seam',
     submenu: [
       { label: m.status, enabled: false },
       ...(m.again ? [m.again] : []),
@@ -99,7 +99,7 @@ function appMenu(m) {
       sep,
       { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' },
       sep,
-      { label: t('Quit TwinDesk'), accelerator: 'CmdOrCtrl+Q', click: m.quit },
+      { label: t('Quit Seam'), accelerator: 'CmdOrCtrl+Q', click: m.quit },
       ...['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll'].map((role) => ({ role, visible: false, acceleratorWorksWhenHidden: true })),
     ],
   };

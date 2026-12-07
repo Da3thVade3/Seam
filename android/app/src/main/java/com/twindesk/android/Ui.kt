@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
@@ -225,7 +226,7 @@ fun Tile(icon: ImageVector, @Suppress("UNUSED_PARAMETER") colors: List<Color>, s
 
 @Composable
 // The dark icon in the dark theme, the colourful one in the light theme.
-fun Logo(size: Int) = Image(painterResource(if (pal.text.luminance() > 0.5f) R.drawable.twindesk_logo_dark else R.drawable.twindesk_logo_light), "TwinDesk", Modifier.size(size.dp))
+fun Logo(size: Int) = Image(painterResource(if (pal.text.luminance() > 0.5f) R.drawable.twindesk_logo_dark else R.drawable.twindesk_logo_light), "Seam", Modifier.size(size.dp))
 
 @Composable
 fun Dot(color: Color, size: Int = 8) = Box(Modifier.size(size.dp).clip(CircleShape).background(color))
@@ -325,7 +326,7 @@ fun LanguageCard(core: Core) {
     MacCard(tr("Language")) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(tr("Language"), color = pal.text, fontSize = 15.sp)
-            Text(tr("The language TwinDesk uses on this phone"), color = pal.muted, fontSize = 12.5.sp)
+            Text(tr("The language Seam uses on this phone"), color = pal.muted, fontSize = 12.5.sp)
             // A list, not segments: five names don't fit side by side on a phone.
             Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(pal.trackOff).padding(2.dp)) {
                 for ((code, label) in I18n.LANGUAGES) {
@@ -469,10 +470,10 @@ fun DirHead(from: String, fromPhone: Boolean, to: String, toPhone: Boolean) {
 @Composable
 fun MacSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, format: (Float) -> String, onDone: (Float) -> Unit) {
     var v by remember(value) { mutableFloatStateOf(value) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Slider(v, { v = it }, valueRange = range, steps = steps, onValueChangeFinished = { onDone(v) }, modifier = Modifier.width(170.dp),
+    Row(Modifier.widthIn(max = 260.dp), verticalAlignment = Alignment.CenterVertically) {
+        Slider(v, { v = it }, valueRange = range, steps = steps, onValueChangeFinished = { onDone(v) }, modifier = Modifier.widthIn(min = 100.dp, max = 180.dp).weight(1f, fill = false),
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = pal.accent, inactiveTrackColor = pal.trackOff))
-        Text(format(v), color = pal.muted, fontSize = 13.sp, modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
+        Text(format(v), color = pal.muted, fontSize = 13.sp, modifier = Modifier.widthIn(min = 44.dp).padding(start = 6.dp), textAlign = TextAlign.End, maxLines = 1)
     }
 }
 
@@ -489,19 +490,21 @@ fun LayoutPicker(me: String, other: String, side: String, onPick: (String) -> Un
                 .border(BorderStroke(if (on) 2.dp else 1.dp, if (on) pal.accent else pal.faint.copy(alpha = 0.6f)), RoundedCornerShape(8.dp))
                 .clickable { onPick(s) },
             contentAlignment = Alignment.Center,
-        ) { if (on) Text(other, color = pal.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp)) }
+        ) { if (on) Text(other, color = pal.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(4.dp)) }
     }
     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Slot("top", Modifier.width(150.dp).height(44.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Slot("left", Modifier.width(90.dp).height(100.dp))
-            Box(
-                Modifier.width(150.dp).height(100.dp).clip(RoundedCornerShape(8.dp)).background(pal.accent),
-                contentAlignment = Alignment.Center,
-            ) { Text(me, color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(6.dp)) }
-            Slot("right", Modifier.width(90.dp).height(100.dp))
+        Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Slot("top", Modifier.fillMaxWidth(0.48f).height(44.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Slot("left", Modifier.weight(1f).height(96.dp))
+                Box(
+                    Modifier.weight(1.45f).height(96.dp).clip(RoundedCornerShape(8.dp)).background(pal.accent),
+                    contentAlignment = Alignment.Center,
+                ) { Text(me, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(6.dp)) }
+                Slot("right", Modifier.weight(1f).height(96.dp))
+            }
+            Slot("bottom", Modifier.fillMaxWidth(0.48f).height(44.dp))
         }
-        Slot("bottom", Modifier.width(150.dp).height(44.dp))
         val where = mapOf("left" to tr("to the left of"), "right" to tr("to the right of"), "top" to tr("above"), "bottom" to tr("below"))[side]
         Text(tr("{other} is {where} {me}. Tap a side to move it.", "other" to other, "where" to where, "me" to me), color = pal.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
     }

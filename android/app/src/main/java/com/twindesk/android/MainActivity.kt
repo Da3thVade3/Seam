@@ -472,7 +472,8 @@ private fun Identity(core: Core, v: Int, logo: Int) {
 private fun Sidebar(core: Core, v: Int, tab: Tab, onSection: (SeamSection) -> Unit, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     val curSec = sectionOf(tab)
-    Column(Modifier.width(240.dp).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
+    val sideW = if (LocalConfiguration.current.screenWidthDp >= 840) 236.dp else 196.dp
+    Column(Modifier.width(sideW).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
         Box(Modifier.padding(start = 4.dp, bottom = 18.dp)) { Identity(core, v, 54) }
         SearchField() // Search.kt
         Devices(core, v) { go(Tab.Home) }
@@ -489,8 +490,9 @@ private fun SeamSubTabs(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v
     val vis = sectionTabs(core, sectionOf(tab))
     if (vis.size <= 1) return
+    val hPad = if (LocalConfiguration.current.screenWidthDp < 400) 14.dp else 20.dp
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = hPad, end = hPad, top = 14.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -634,13 +636,15 @@ private fun MoreList(core: Core, v: Int, BOTTOM: List<Tab>, modifier: Modifier, 
 private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier, goTab: (Tab) -> Unit = {}) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     LaunchedEffect(tab) { NewMark.see(core, tab.name) } // shown: its New pill goes
+    val sw = LocalConfiguration.current.screenWidthDp
+    val hPad = when { sw < 380 -> 14.dp; sw < 600 -> 18.dp; else -> 24.dp }
     // Drop: the conversation fills the page, which doesn't scroll (its messages do).
     if (tab == Tab.Drop && !peerMode(core)) {
-        Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f)) { DropPage(core, v) } }
+        Column(modifier.fillMaxHeight().padding(horizontal = hPad, vertical = 18.dp)) { Column(Modifier.widthIn(max = 900.dp).weight(1f)) { DropPage(core, v) } }
         return
     }
-    Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
-        Column(Modifier.widthIn(max = 820.dp)) {
+    Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = hPad, vertical = 18.dp)) {
+        Column(Modifier.widthIn(max = 900.dp).fillMaxWidth()) {
             if (tab == Tab.Home) HomePage(core, v, goTab)
             else if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
             else when (tab) {
@@ -792,50 +796,59 @@ private fun HomePage(core: Core, v: Int, goTab: (Tab) -> Unit) {
                     Text(badge, color = if (active) pal.good else pal.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Text(title, color = pal.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = pal.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(sub, color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 
+    data class QaDef(val title: String, val sub: String, val icon: ImageVector, val active: Boolean, val badge: String, val onClick: () -> Unit)
+    val qaItems = listOf(
+        QaDef(tr("Extend Display"), tr("2nd monitor"), Ico.display, extOn, if (extOn) tr("LIVE") else tr("Off")) {
+            if (host == null) goTab(Tab.Connection)
+            else if (extOn) s.control(share = false)
+            else {
+                s.control(share = true, mode = "extend")
+                ctx.startActivity(Intent(ctx, ViewerActivity::class.java))
+            }
+        },
+        QaDef(tr("Mirror Screen"), tr("Duplicate screen"), Ico.display, mirOn, if (mirOn) tr("LIVE") else tr("Off")) {
+            if (host == null) goTab(Tab.Connection)
+            else if (mirOn) s.control(share = false)
+            else {
+                s.control(share = true, mode = "mirror")
+                ctx.startActivity(Intent(ctx, ViewerActivity::class.java))
+            }
+        },
+        QaDef(tr("Laptop Sound"), tr("Play PC audio"), Ico.audio, sndOn, if (sndOn) tr("ON") else tr("Off")) {
+            if (host == null) goTab(Tab.Connection)
+            else core.sync.set("audio", "in", !core.sync.get("audio", "in"))
+        },
+        QaDef(tr("S-Pen Palm Lock"), tr("Pen-only touch"), Ico.cursor, palmOn, if (palmOn) tr("ON") else tr("Off")) {
+            s.setOpt("screen.penLock", !palmOn)
+        },
+        QaDef(tr("Clipboard Sync"), tr("Copy & paste"), Ico.clipboard, clipOn, if (clipOn) tr("ON") else tr("Off")) {
+            if (host == null) goTab(Tab.Connection)
+            else {
+                val next = !clipOn
+                core.sync.set("clipboard", "in", next)
+                core.sync.set("clipboard", "out", next)
+            }
+        },
+        QaDef(tr("Send Files"), tr("Share to PC"), Ico.files, false, tr("Open")) {
+            goTab(Tab.Files)
+        },
+    )
+    val sw = LocalConfiguration.current.screenWidthDp
+    val cols = when {
+        sw >= 760 -> 3
+        sw < 340 -> 1
+        else -> 2
+    }
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QaTile(tr("Extend Display"), tr("2nd monitor"), Ico.display, extOn, if (extOn) tr("LIVE") else tr("Off"), Modifier.weight(1f)) {
-                if (host == null) goTab(Tab.Connection)
-                else if (extOn) s.control(share = false)
-                else {
-                    s.control(share = true, mode = "extend")
-                    ctx.startActivity(Intent(ctx, ViewerActivity::class.java))
-                }
-            }
-            QaTile(tr("Mirror Screen"), tr("Duplicate screen"), Ico.display, mirOn, if (mirOn) tr("LIVE") else tr("Off"), Modifier.weight(1f)) {
-                if (host == null) goTab(Tab.Connection)
-                else if (mirOn) s.control(share = false)
-                else {
-                    s.control(share = true, mode = "mirror")
-                    ctx.startActivity(Intent(ctx, ViewerActivity::class.java))
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QaTile(tr("Laptop Sound"), tr("Play PC audio"), Ico.audio, sndOn, if (sndOn) tr("ON") else tr("Off"), Modifier.weight(1f)) {
-                if (host == null) goTab(Tab.Connection)
-                else core.sync.set("audio", "in", !core.sync.get("audio", "in"))
-            }
-            QaTile(tr("S-Pen Palm Lock"), tr("Pen-only touch"), Ico.cursor, palmOn, if (palmOn) tr("ON") else tr("Off"), Modifier.weight(1f)) {
-                s.setOpt("screen.penLock", !palmOn)
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QaTile(tr("Clipboard Sync"), tr("Copy & paste"), Ico.clipboard, clipOn, if (clipOn) tr("ON") else tr("Off"), Modifier.weight(1f)) {
-                if (host == null) goTab(Tab.Connection)
-                else {
-                    val next = !clipOn
-                    core.sync.set("clipboard", "in", next)
-                    core.sync.set("clipboard", "out", next)
-                }
-            }
-            QaTile(tr("Send Files"), tr("Share to PC"), Ico.files, false, tr("Open"), Modifier.weight(1f)) {
-                goTab(Tab.Files)
+        for (row in qaItems.chunked(cols)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (q in row) QaTile(q.title, q.sub, q.icon, q.active, q.badge, Modifier.weight(1f), q.onClick)
+                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

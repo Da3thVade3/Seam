@@ -1814,12 +1814,15 @@ function statusLine(s) {
 
 function createMainWindow() {
   const b = settings.windows.main || {};
+  const wa = screen.getPrimaryDisplay().workAreaSize;
+  const defW = Math.min(1040, Math.max(760, Math.round(wa.width * 0.78)));
+  const defH = Math.min(740, Math.max(540, Math.round(wa.height * 0.82)));
   mainWin = new BrowserWindow({
-    width: b.width || 900,
-    height: b.height || 680,
+    width: Math.min(b.width || defW, wa.width),
+    height: Math.min(b.height || defH, wa.height),
     x: b.x,
     y: b.y,
-    minWidth: 720,
+    minWidth: 640,
     minHeight: 480,
     title: 'Seam',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),

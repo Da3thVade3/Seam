@@ -288,6 +288,13 @@ fun App(core: Core, resumed: Int) {
         Tab.entries.firstOrNull { it.name == name }?.takeIf { shown(core, it) }?.let { tab = it; more = false }
         MainActivity.openTab.value = null
     }
+    // Trigger BiometricPrompt from the app root so enrollment (Add a phone) and lock-screen unlock
+    // prompts appear immediately regardless of which tab is open (Home, Settings › Unlock, Overview, etc.).
+    val unlockAct = LocalContext.current as? Activity
+    val pendingUnlock = core.unlock.pending
+    LaunchedEffect(pendingUnlock, resumed) {
+        if (pendingUnlock != null && unlockAct != null) core.unlock.prompt(unlockAct)
+    }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     // Wireless debugging went off (MIUI / HyperOS): ask once per time it happens. Don't ask again keeps it
     // quiet on this device for good (a work tablet that can't keep it on, #345); Overview still sets it up.
@@ -762,6 +769,9 @@ private fun HomePage(core: Core, v: Int, goTab: (Tab) -> Unit) {
         }
     }
 
+    // Biometric unlock card right on Home Control Center when a computer supports it.
+    if (host != null && !peerMode(core)) UnlockCard(core, host.name)
+
     // 1-Tap Quick Actions (2-column Material 3 tiles)
     @Composable
     fun QaTile(
@@ -1122,14 +1132,11 @@ private fun ComputerCard(core: Core, name: String) {
     }
 }
 
-// Biometric unlock on Overview: Unlock while the computer is locked, and the prompt for what it asks.
+// Biometric unlock on Overview & Home: Unlock while the computer is locked, and enrollment status.
 @Composable
 private fun UnlockCard(core: Core, name: String) {
     @Suppress("UNUSED_VARIABLE") val v = core.version.collectAsState().value
     val u = core.unlock
-    val act = LocalContext.current as? Activity
-    val p = u.pending
-    LaunchedEffect(p) { if (p != null && act != null) u.prompt(act) }
     val s = u.state
     // Off on this phone: the computer still says whether it lets phones unlock it; then Turn on is offered here.
     if (!u.on) {
@@ -1145,7 +1152,7 @@ private fun UnlockCard(core: Core, name: String) {
     if (s == null) {
         if (!u.connected) return
         MacCard(tr("Biometric unlock")) {
-            MacRow(name, tr("Unlock needs TwinDesk Professional on the computer (free)"), true)
+            MacRow(name, tr("Unlock needs Seam Full KVM on the computer (free)"), true)
         }
         return
     }
@@ -2438,7 +2445,7 @@ private fun GeneralPage(core: Core, v: Int) {
             val u = core.unlock
             SwitchRow(tr("Biometric unlock"), when {
                 !u.supported() -> tr("Set up a fingerprint on this phone first")
-                u.on -> tr("Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page")
+                u.on -> tr("Your fingerprint can unlock computers with Seam Full KVM. Add this phone from the computer’s Phone unlock page")
                 else -> tr("Off: computers can’t ask this phone to unlock them")
             }, u.on, first = true) { u.on = it }
         }

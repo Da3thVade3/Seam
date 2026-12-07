@@ -54,12 +54,13 @@ class Unlock(core: Core) : Feature(core) {
     class State(val on: Boolean, val set: Boolean, val locked: Boolean, val name: String, val key: String, val off: String)
     // A request waiting for this phone's owner: an unlock (nonce) or Add phone (rid), from host (the connected
     // computer, or another of its mesh through it).
-    class Pending(val host: String, val id: String, val enroll: Boolean, val user: String, val nonce: String, val wrapped: String, val wrap: String, val why: String)
+    class Pending(val host: String, val id: String, val enroll: Boolean, val user: String, val nonce: String, val wrapped: String, val wrap: String, val why: String, val at: Long = System.currentTimeMillis())
 
     private val prefs = core.ctx.getSharedPreferences("unlock", Context.MODE_PRIVATE)
     private val states = java.util.concurrent.ConcurrentHashMap<String, State>() // computer id → what it said
     private val said = java.util.Collections.synchronizedSet(HashSet<String>()) // the mesh's computers told our key this session
     @Volatile var pending: Pending? = null; private set
+    @Volatile private var promptedId: String? = null
     @Volatile var note: String = ""; private set
     private var hostId = ""
     private var hostName = ""
@@ -98,6 +99,7 @@ class Unlock(core: Core) : Feature(core) {
         states.clear()
         said.clear()
         pending = null
+        promptedId = null
         dismiss()
     }
 
@@ -127,7 +129,7 @@ class Unlock(core: Core) : Feature(core) {
                 if (s.set && !hasKey(s.key)) note = tr("Add this phone again on {name}: its key is gone (a new fingerprint?)", "name" to shown(host))
                 if (host == hostId && on && s.on && s.set && s.locked && was?.locked != true && !MainActivity.shown) notifyLocked()
                 if (host == hostId && !s.locked) {
-                    if (pending?.enroll == false && pending?.host == host) { pending = null; cancel?.cancel() }
+                    if (pending?.enroll == false && pending?.host == host) { pending = null; promptedId = null; cancel?.cancel() }
                     wantOnOpen = false
                     dismiss()
                 }
@@ -137,16 +139,21 @@ class Unlock(core: Core) : Feature(core) {
                 val nonce = m.optString("nonce").take(80)
                 if (!on || keyFor(host).isEmpty()) return no(host, nonce, "off")
                 if (System.currentTimeMillis() < (quietUntil[host] ?: 0L)) return no(host, nonce, "busy")
+                clearStalePending()
                 if (pending != null) return no(host, nonce, "busy") // one prompt at a time
+                promptedId = null
                 pending = Pending(host, nonce, false, m.optString("user").take(64), nonce, m.optString("wrapped").take(1000), "", m.optString("why"))
-                if (!MainActivity.shown) notifyAsk() // tapped, TwinDesk opens and the prompt with it
+                if (!MainActivity.shown) notifyAsk() // tapped, Seam opens and the prompt with it
                 core.changed()
             }
             ENROLL -> {
                 val rid = m.optString("rid").take(40)
                 if (!on) { send(host, JSONObject().put("t", NO).put("rid", rid).put("why", tr("Turn on Biometric unlock on this phone first"))); return true }
                 if (!supported()) { send(host, JSONObject().put("t", NO).put("rid", rid).put("why", tr("This phone has no fingerprint set up"))); return true }
+                clearStalePending()
+                if (pending?.enroll == true) { cancel?.cancel(); pending = null; promptedId = null }
                 if (pending != null) { send(host, JSONObject().put("t", NO).put("rid", rid).put("why", "Busy")); return true }
+                promptedId = null
                 pending = Pending(host, rid, true, m.optString("user").take(64), m.optString("nonce").take(80), "", m.optString("wrap").take(80), "")
                 if (!MainActivity.shown) notifyAsk()
                 core.changed()
@@ -169,7 +176,7 @@ class Unlock(core: Core) : Feature(core) {
             }
             END -> {
                 val p = pending
-                if (p != null && p.host == host && p.nonce == m.optString("nonce") && !p.enroll) { pending = null; cancel?.cancel(); dismiss(); core.changed() }
+                if (p != null && p.host == host && p.nonce == m.optString("nonce") && !p.enroll) { pending = null; promptedId = null; cancel?.cancel(); dismiss(); core.changed() }
             }
             FORGET -> {
                 val key = m.optString("key")
@@ -198,9 +205,19 @@ class Unlock(core: Core) : Feature(core) {
         send(host, JSONObject().put("t", WANT).put("key", k))
     }
 
+    private fun clearStalePending() {
+        val p = pending ?: return
+        if (System.currentTimeMillis() - p.at > 65_000L) {
+            cancel?.cancel()
+            pending = null
+            promptedId = null
+        }
+    }
+
     fun decline() {
         val p = pending ?: return
         pending = null
+        promptedId = null
         if (p.enroll) send(p.host, JSONObject().put("t", NO).put("rid", p.id).put("why", tr("Not confirmed on the phone")))
         else { refused(p.host); no(p.host, p.nonce, "declined") }
         core.changed()
@@ -218,6 +235,8 @@ class Unlock(core: Core) : Feature(core) {
 
     fun prompt(act: Activity) {
         val p = pending ?: return
+        if (promptedId == p.id) return
+        promptedId = p.id
         dismiss()
         val sig: Signature
         val keyId: String
@@ -237,6 +256,7 @@ class Unlock(core: Core) : Feature(core) {
             if (p.enroll) { send(p.host, JSONObject().put("t", NO).put("rid", p.id).put("why", tr("This phone couldn’t make a key"))); staged.remove(p.host)?.let { delete(it) } }
             else { note = tr("Add this phone again on {name}: its key is gone (a new fingerprint?)", "name" to shown(p.host)); no(p.host, p.nonce, "gone") }
             pending = null
+            promptedId = null
             core.changed()
             return
         }
@@ -278,7 +298,7 @@ class Unlock(core: Core) : Feature(core) {
             if (p.enroll) send(p.host, JSONObject().put("t", NO).put("rid", p.id).put("why", tr("This phone couldn’t keep the key")))
             else no(p.host, p.nonce, "failed")
         }
-        if (pending === p) pending = null
+        if (pending === p) { pending = null; promptedId = null }
         core.changed()
     }
 

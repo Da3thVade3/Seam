@@ -29,6 +29,21 @@
     return 'en';
   }
 
+  const CREDIT_RE = /InukaAsith\/TwinDesk|fork of TwinDesk|based on TwinDesk|upstream TwinDesk|Copyright/i;
+  const BRAND_RE = /(https?:\/\/\S+)|\bTwinDesk(?:\s+(Professional|Portable|iPhone|Web|Drive|Camera|TV))?\b/g;
+
+  // Rebrand visible UI text from upstream TwinDesk -> Seam across all languages while preserving
+  // GPL/upstream credits, repo URLs, and user-supplied {vars} (applied before variable substitution).
+  function brandSeam(text) {
+    const s = String(text);
+    if (s.indexOf('TwinDesk') === -1 || CREDIT_RE.test(s)) return s;
+    return s.replace(BRAND_RE, (match, url, suffix) => {
+      if (url) return match;
+      if (suffix === 'Professional') return 'Seam Pro';
+      return suffix ? 'Seam ' + suffix : 'Seam';
+    });
+  }
+
   function create(language, catalogs) {
     const locale = savedLanguage(language) || 'en';
     const get = catalogs ? (l) => catalogs[l] : load;
@@ -37,13 +52,14 @@
     const textAt = (dict, key) => own(dict, key) && typeof dict[key] === 'string' && dict[key] ? dict[key] : '';
     return {
       locale,
+      brandSeam,
       t(key, vars) {
-        const text = textAt(messages, key) || textAt(english, key) || key;
+        const text = brandSeam(textAt(messages, key) || textAt(english, key) || key);
         // A single pass preserves literal dollars, markup and braces in names or paths.
         return String(text).replace(/\{(\w+)\}/g, (match, name) => own(vars, name) ? String(vars[name]) : match);
       },
     };
   }
 
-  return { LANGUAGES, savedLanguage, resolveLanguage, create };
+  return { LANGUAGES, savedLanguage, resolveLanguage, create, brandSeam };
 });

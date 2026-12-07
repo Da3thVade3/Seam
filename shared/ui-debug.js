@@ -136,7 +136,7 @@ UI.tab({
         if (p.state === 'via') bits.push(I18n.t('through {names}', { names: (p.via || []).join(', ') }));
         else if (p.connected) bits.push(h && h.ok && h.data.transport === 'ble' ? 'Bluetooth' : p.rtt != null ? `${p.rtt} ms` : I18n.t('connected'));
         else bits.push(I18n.t('not connected'));
-        if (h && h.ok && h.data.version) bits.push(`TwinDesk ${h.data.version}`);
+        if (h && h.ok && h.data.version) bits.push(`Seam ${h.data.version}`);
         const open = UI.button(picked === p.id ? I18n.t('Close') : I18n.t('Debug'), () => pick(picked === p.id ? null : p.id), 'small');
         open.disabled = !(h && h.ok && h.data.allowed) && picked !== p.id;
         const row = UI.row(p.name || p.id.slice(0, 8), bits.join(', '), [el('span', { class: `pill ${st.pill}`, text: st.text }), open], { literal: true });
@@ -315,7 +315,7 @@ UI.tab({
       const L = [];
       const ms = (v) => (v == null ? '–' : v < 1000 ? `${v} ms` : v < 60000 ? `${(v / 1000).toFixed(1)} s` : v < 7200000 ? `${Math.round(v / 60000)} min` : `${Math.round(v / 3600000)} h`);
       const dev = st.device || {};
-      L.push(`${dev.name || ''}  TwinDesk ${dev.version || ''}  up ${Math.round((st.process || {}).uptime / 60)} min  (${st.at})`);
+      L.push(`${dev.name || ''}  Seam ${dev.version || ''}  up ${Math.round((st.process || {}).uptime / 60)} min  (${st.at})`);
       const sys = (st.process || {}).system || {};
       L.push(`system: ${sys.platform} ${sys.release}, up ${Math.round((sys.uptime || 0) / 3600)} h, load ${(sys.loadavg || []).map((x) => x.toFixed(2)).join(' ')}`);
       const q = st.quiet || {};

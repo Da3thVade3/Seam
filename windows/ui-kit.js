@@ -416,9 +416,10 @@ const UI = {
 
   // A template with {me}, {name}, {Name}, … filled from the current state.
   fill(t) {
-    if (!t || !String(t).includes('{')) return t || '';
+    const s = (typeof I18n !== 'undefined' && I18n && I18n.brandSeam) ? I18n.brandSeam(t || '') : String(t || '');
+    if (!s || !s.includes('{')) return s;
     const p = UI.peer(UI.state);
-    return String(t).replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m));
+    return s.replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m));
   },
 
   isPhone: (s) => !!(s && s.session && (s.session.os === 'android' || s.session.os === 'ios')),

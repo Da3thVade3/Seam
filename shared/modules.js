@@ -40,9 +40,9 @@
     { id: 'deck', label: 'Deck', pages: ['deck'] },
     { id: 'drop', label: 'Drop', pages: ['drop'] }, // off: no conversation with other devices (shared/drop-host.js isn't started)
     { id: 'debug', label: 'Debug', pages: ['debug'] }, // off: no Debug page (remote debugging of this device stays as set)
-    { id: 'web', label: 'TwinDesk Web', pages: ['web', 'wd-overview', 'wd-drop'] },
+    { id: 'web', label: 'Seam Web', pages: ['web', 'wd-overview', 'wd-drop'] },
     { id: 'airplay', label: 'AirPlay', pages: ['airplay'] },
-    { id: 'iossign', label: 'TwinDesk iPhone', pages: ['iossign'] },
+    { id: 'iossign', label: 'Seam iPhone', pages: ['iossign'] },
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
     { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm'] }, // TwinDesk Professional, Windows and Linux (shared/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
     { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui-fullkvm.js)

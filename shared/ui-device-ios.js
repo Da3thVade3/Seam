@@ -76,7 +76,7 @@
           [t('Storage'), pi.storageTotal ? t('{used} of {total} GB', { used: pi.storageUsed, total: pi.storageTotal }) : info.storage ? t('{used} of {total} GB', { used: info.storage.used, total: info.storage.total }) : ''],
           [t('Network'), [pi.wifi, pi.cell].filter(Boolean).join(', ')],
           [t('Link'), via],
-          ['TwinDesk', D.version(ctl)],
+          ['Seam', D.version(ctl)],
         ]);
 
         // shortcuts

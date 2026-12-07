@@ -100,7 +100,7 @@
           [t('System'), s.peer && s.peer.osVersion],
           [t('Address'), (s.paired && s.paired.address) || (s.client && s.client.address)],
           [t('Link'), via],
-          ['TwinDesk', D.version(ctl)],
+          ['Seam', D.version(ctl)],
         ]);
 
         // quick actions: its own (Ring, Lock, Sleep, Do not disturb, Bluetooth), sending files,

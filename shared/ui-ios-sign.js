@@ -298,7 +298,7 @@
         installBtn.disabled = !!run || !v.udid;
         installBtn.textContent = v.ipa ? tr('Install {name}', { name: v.ipa }) : missingTd ? tr('Install TwinDesk') : tr('Install');
         ipaRow.hidden = !v.anyIpa;
-        ipaRow.setHint(v.ipa || 'TwinDesk');
+        ipaRow.setHint(v.ipa || 'Seam');
         ipaClear.hidden = !v.ipa;
 
         // ---- progress ----

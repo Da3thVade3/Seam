@@ -243,7 +243,7 @@
         const v = s.vcam || {};
         const phone = adbPhone(s);
         const on = running(s);
-        const vName = `“${v.name || 'TwinDesk Camera'}”`;
+        const vName = `“${v.name || 'Seam Camera'}”`;
         const w = phone ? phoneCam(s) : null;
         if (w && w.facing && w.facing !== facing) {
           facing = w.facing; // started or switched elsewhere (the phone's Camera page)

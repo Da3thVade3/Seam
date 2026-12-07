@@ -107,8 +107,8 @@
     group: 7,
     order: 90,
     icon: 'globe',
-    title: 'TwinDesk Web',
-    heading: 'twindesk.local (TwinDesk Web)', // the page's title; the sidebar keeps TwinDesk Web
+    title: 'Seam Web',
+    heading: 'twindesk.local (Seam Web)', // the page's title; the sidebar keeps Seam Web
     desc: 'Use an iPhone, iPad or any device with a web browser with this computer: no app to install. Pair it once with the QR code.',
     color: 'linear-gradient(#5ac8fa, #007aff)',
     master: { get: (s) => !!W(s).cfg.on, set: (v) => api().webSet({ on: v }) },

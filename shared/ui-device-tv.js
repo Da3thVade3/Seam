@@ -62,7 +62,7 @@
         hero.setFacts([
           [t('Screen'), d && d.w && d.h ? `${Math.max(d.w, d.h)} × ${Math.min(d.w, d.h)}` : ''],
           [t('Link'), via],
-          ['TwinDesk', info.app || ''],
+          ['Seam', info.app || ''],
         ]);
         shortcuts.render(D.pageTiles(s));
       };

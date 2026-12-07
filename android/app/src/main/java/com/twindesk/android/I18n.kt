@@ -68,8 +68,23 @@ object I18n {
         buildMap { for (k in o.keys()) o.optString(k).takeIf { it.isNotEmpty() }?.let { put(k, it) } }
     }.getOrDefault(emptyMap())
 
+    private val CREDIT_RE = Regex("InukaAsith/TwinDesk|fork of TwinDesk|based on TwinDesk|upstream TwinDesk|Copyright", RegexOption.IGNORE_CASE)
+    private val BRAND_RE = Regex("(https?://\\S+)|\\bTwinDesk(?:\\s+(Professional|Portable|iPhone|Web|Drive|Camera|TV))?\\b")
+
+    fun brandSeam(s: String): String {
+        if (!s.contains("TwinDesk") || CREDIT_RE.containsMatchIn(s)) return s
+        return BRAND_RE.replace(s) { m ->
+            if (m.groupValues[1].isNotEmpty()) m.value
+            else when (val suffix = m.groupValues[2]) {
+                "Professional" -> "Seam Pro"
+                "" -> "Seam"
+                else -> "Seam $suffix"
+            }
+        }
+    }
+
     // "camera|Back": one English word with another meaning there; English shows what follows the |.
-    fun text(key: String): String = (if (lang == "en") null else messages[key]) ?: key.substringAfter('|')
+    fun text(key: String): String = brandSeam((if (lang == "en") null else messages[key]) ?: key.substringAfter('|'))
 }
 
 private val VAR = Regex("\\{(\\w+)\\}")

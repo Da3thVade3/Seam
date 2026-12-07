@@ -101,7 +101,7 @@ const ENTRIES = [
   { t: 'Pick up where you left off', page: 'rezume', k: 'rezume, continue, handoff, resume, tabs, documents' },
   { t: 'A shell on the other computer', page: 'terminal', on: 'desk', k: 'terminal, ssh, command line, shell, console' },
   { t: 'Several devices at once', page: 'multi', on: 'desk', k: 'multi device, mesh, three computers, many phones' },
-  { t: 'TwinDesk Web for any browser', page: 'web', on: 'desk', k: 'iphone browser, ipad, web client, no app' },
+  { t: 'Seam Web for any browser', page: 'web', on: 'desk', k: 'iphone browser, ipad, web client, no app' },
   { t: 'AirPlay to this computer', page: 'airplay', k: 'airplay receiver, cast, smb, files app, iphone' },
   { t: 'Shortcuts on the Overview', page: 'overview', k: 'quick actions, tiles, home buttons, add shortcut, rows' },
   { t: 'Shortcuts app actions', page: 'shortcuts', on: 'ios', k: 'siri, automation, shortcuts app' },

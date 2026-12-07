@@ -86,3 +86,17 @@ test('multi-phone camera routing and draggable screen positions map are wired', 
   assert.match(read('windows/mesh/ui-cursor.js'), /MonitorMap\.create/);
   assert.match(read('shared/ui-monitor-map.js'), /mm-mon-sub/);
 });
+
+test('I18n brandSeam rebrands UI strings to Seam while preserving credits, URLs, and user vars', () => {
+  const I18n = require('../../shared/i18n.js');
+  const en = I18n.create('en');
+  assert.equal(en.t('TwinDesk iPhone'), 'Seam iPhone');
+  assert.equal(en.t('TwinDesk’s tile is chosen first and asks the phone at once'), 'Seam’s tile is chosen first and asks the phone at once');
+  assert.equal(en.t('Read by TwinDesk on the phone once wireless debugging is set up'), 'Read by Seam on the phone once wireless debugging is set up');
+  assert.equal(en.t('Only in TwinDesk Professional (free)'), 'Only in Seam Pro (free)');
+  assert.equal(en.t('TwinDesk Drive'), 'Seam Drive');
+  assert.equal(en.t('Visit https://github.com/InukaAsith/TwinDesk for source'), 'Visit https://github.com/InukaAsith/TwinDesk for source');
+  assert.equal(en.t('All your computers and phones as one desk · Fork of TwinDesk'), 'All your computers and phones as one desk · Fork of TwinDesk');
+  assert.equal(en.t('Pulls upstream TwinDesk updates'), 'Pulls upstream TwinDesk updates');
+  assert.equal(en.t('Connected to {name}', { name: 'TwinDesk-PC' }), 'Connected to TwinDesk-PC');
+});

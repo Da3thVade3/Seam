@@ -116,7 +116,7 @@
           [t('Control'), control],
           [t('Signal'), pi.signal],
           [t('Link'), via],
-          ['TwinDesk', D.version(ctl)],
+          ['Seam', D.version(ctl)],
         ]);
 
         media.update(s, ov);

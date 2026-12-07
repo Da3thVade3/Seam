@@ -1814,7 +1814,7 @@ function statusLine(s) {
 
 function createMainWindow() {
   const b = settings.windows.main || {};
-  const wa = screen.getPrimaryDisplay().workAreaSize;
+  const wa = (require('electron').screen && require('electron').screen.getPrimaryDisplay().workAreaSize) || { width: 1280, height: 800 };
   const defW = Math.min(1040, Math.max(760, Math.round(wa.width * 0.78)));
   const defH = Math.min(740, Math.max(540, Math.round(wa.height * 0.82)));
   mainWin = new BrowserWindow({

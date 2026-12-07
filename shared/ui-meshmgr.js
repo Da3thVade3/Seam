@@ -15,7 +15,7 @@
   const t = (k, v) => I18n.t(k, v);
   const WHY = {
     off: 'Mesh managers are off there', revoked: 'Not accepted there, or revoked', notmgr: 'This computer isn’t a mesh manager',
-    cant: 'It can’t do that', nothing: 'Nothing to do', timeout: 'It didn’t answer', offline: 'Not connected', unknown: 'An older TwinDesk there',
+    cant: 'It can’t do that', nothing: 'Nothing to do', timeout: 'It didn’t answer', offline: 'Not connected', unknown: 'An older Seam there',
   };
   const literal = { literal: true };
 

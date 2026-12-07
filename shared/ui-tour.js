@@ -27,7 +27,7 @@
   // What's new, newest first: shown once when the app's version starts with `v` (3.1.0, 3.1.2…).
   const NEWS = [
     { v: '3.2', items: [
-      ['TwinDesk pop-ups', 'Pick TwinDesk’s own pop-ups for a phone’s notifications: Reply right there, the app’s buttons, pictures, a one-time code’s Copy and progress that fills in place. In Notifications › Showing here; the system’s stay the default.'],
+      ['Seam pop-ups', 'Pick Seam’s own pop-ups for a phone’s notifications: Reply right there, the app’s buttons, pictures, a one-time code’s Copy and progress that fills in place. In Notifications › Showing here; the system’s stay the default.'],
       ['Each app its own way', 'Show, No pop-ups or Hide for each phone app, pop-ups paused on a schedule, and codes copied by themselves, kept out of the clipboard’s history.'],
       ['Messages', 'Pictures of the people you write to, a search box, Delete, a choice of chat apps, and no more “Sending video…” chats.'],
       ['Albums in Photos', 'Your phone’s albums beside its photos, with covers and counts, and Open or Open with… for a photo.'],
@@ -36,7 +36,7 @@
       ['Camera', 'Mirror, 720p to 4K, the light, zoom and a snapshot for the phone’s camera.'],
       ['Keep on top', 'The phone’s screen and a computer’s shared screen can stay over your other windows: the pin in their toolbar.'],
       ['Deck', 'Tiles on your phone that run shortcuts, media, sound, brightness and Bluetooth on this computer, full screen, with widgets and a window space to arrange your windows.'],
-      ['TwinDesk Drive', 'One folder synced across your devices, with no cloud. Each keeps its own copy and works offline. Off by default, in File Sharing.'],
+      ['Seam Drive', 'One folder synced across your devices, with no cloud. Each keeps its own copy and works offline. Off by default, in File Sharing.'],
       ['Multi-device, out of beta', 'Every computer and phone at once, now with fast files, Camera, Remote, the Deck, ReZume, Drive and a tour of its own.'],
       ['The monitor map', 'In Multi-device, every device’s monitors in one picture: drag them into place and the pointer crosses where they touch.'],
       ['Air mouse and Presentation', 'Point the phone to move the pointer, or run your slides from it, with a laser pointer.'],
@@ -44,10 +44,10 @@
       ['Arrange the sidebar', 'Put the pages in your own order, in General or by holding the sidebar.'],
       ['History that stays', 'The clipboard’s and notifications’ history kept across restarts, encrypted, for a day up to a year. Off until you turn it on.'],
       ['Touchpads and pinch', 'A Linux touchpad drives the other device with taps, scrolling and pinch, and pinching reaches Android phones from a Mac or Linux.'],
-      ['Updates install in place', 'Install now updates TwinDesk without a trip to the download page.'],
+      ['Updates install in place', 'Install now updates Seam without a trip to the download page.'],
       ['Modules', 'Switch off the pages you don’t use in General › Modules. They aren’t even loaded.'],
-      ['TwinDesk iPhone', 'Install the iPhone app with your own Apple ID from this computer, and keep it refreshed. Opt in.'],
-      ['A tour of TwinDesk', 'For someone new: how to install it on the other device, connect, and what each page does. In General › Tutorial, in Multi-device too.'],
+      ['Seam iPhone', 'Install the iPhone app with your own Apple ID from this computer, and keep it refreshed. Opt in.'],
+      ['A tour of Seam', 'For someone new: how to install it on the other device, connect, and what each page does. In General › Tutorial, in Multi-device too.'],
       ['Hold a key to cross', 'Pick a key on the Mouse page: the pointer leaves this computer at the edge only while you hold it. On every computer, in Multi-device too.'],
       ['Emergency return', 'A shortcut that brings the mouse and keyboard home and turns sharing off, whatever the other computer is doing. Set it on the Mouse page.'],
     ], changes: [
@@ -68,10 +68,10 @@
       ['Search everywhere', 'Find any setting, shortcut or feature by what it does: the search button beside each page’s title, or {key}.'],
       ['Arrange the sidebar', 'Put the pages in your own order.'],
       ['History that stays', 'The clipboard’s and notifications’ history kept across restarts, encrypted, for a day up to a year. Off until you turn it on.'],
-      ['Updates install in place', 'Install now updates TwinDesk without a trip to the download page.'],
+      ['Updates install in place', 'Install now updates Seam without a trip to the download page.'],
       ['Modules', 'Switch off the pages you don’t use in General › Modules. They aren’t even loaded.'],
-      ['TwinDesk iPhone', 'Install the iPhone app with your own Apple ID from this computer, and keep it refreshed. Opt in.'],
-      ['A tour of TwinDesk', 'For someone new: how to install it on the other device, connect, and what each page does. In General › Tutorial.'],
+      ['Seam iPhone', 'Install the iPhone app with your own Apple ID from this computer, and keep it refreshed. Opt in.'],
+      ['A tour of Seam', 'For someone new: how to install it on the other device, connect, and what each page does. In General › Tutorial.'],
     ] },
   ];
 

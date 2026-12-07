@@ -29,8 +29,8 @@
 
   // A run's steps, in order (signin or session: one of the two).
   const STEPS = [
-    ['find', 'Locating the device'], ['cached', 'Using the stored TwinDesk IPA'], ['download', 'Downloading TwinDesk'], ['signin', 'Signing in to Apple'],
-    ['session', 'Restoring the Apple session'], ['register', 'Registering the device'], ['revoke', 'Revoking TwinDesk’s certificate'], ['cert', 'Getting the certificate'],
+    ['find', 'Locating the device'], ['cached', 'Using the stored Seam IPA'], ['download', 'Downloading Seam'], ['signin', 'Signing in to Apple'],
+    ['session', 'Restoring the Apple session'], ['register', 'Registering the device'], ['revoke', 'Revoking Seam’s certificate'], ['cert', 'Getting the certificate'],
     ['appid', 'Registering the app ID'], ['profile', 'Getting the provisioning profile'], ['installprofile', 'Installing the provisioning profiles'], ['sign', 'Signing the app'], ['install', 'Installing'],
   ];
   const AHEAD = ['register', 'cert', 'appid', 'profile', 'sign', 'install']; // always still to come until seen

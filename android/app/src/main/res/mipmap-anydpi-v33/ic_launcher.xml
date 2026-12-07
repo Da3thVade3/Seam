@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 13+: the same mark as ic_launcher.png in layers, so launchers with themed icons (Material You)
-     tint it (#345). Older Android keeps the PNG. -->
+<!-- Seam adaptive icon (Option 1: Obsidian Glass Ribbon) with Material You monochrome layer -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_bg" />
-    <foreground android:drawable="@drawable/ic_launcher_fg" />
+    <foreground android:drawable="@drawable/ic_launcher_fg_img" />
     <monochrome android:drawable="@drawable/ic_launcher_mono" />
 </adaptive-icon>

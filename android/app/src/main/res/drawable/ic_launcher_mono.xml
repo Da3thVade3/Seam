@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Seam monochrome adaptive icon for Material You themed icons -->
+<!-- Seam monochrome adaptive icon: folded S-ribbon matching Option 1 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#B3000000"
-        android:pathData="M31,29 h21 a7,7 0 0 1 7,7 v14 a7,7 0 0 1 -7,7 h-21 a7,7 0 0 1 -7,-7 v-14 a7,7 0 0 1 7,-7 z" />
-    <path android:fillColor="#FF000000"
-        android:pathData="M56,51 h21 a7,7 0 0 1 7,7 v14 a7,7 0 0 1 -7,7 h-21 a7,7 0 0 1 -7,-7 v-14 a7,7 0 0 1 7,-7 z" />
-    <path android:strokeColor="#FF000000" android:strokeWidth="6.5" android:strokeLineCap="round"
-        android:pathData="M41,43 C62,43 46,65 67,65" />
+    <!-- Top-right screen frame -->
+    <path android:strokeColor="#B8000000" android:strokeWidth="4.5" android:strokeLineJoin="round"
+        android:pathData="M48,29 h25 a7,7 0 0 1 7,7 v14 a7,7 0 0 1 -7,7 h-25 a7,7 0 0 1 -7,-7 v-14 a7,7 0 0 1 7,-7 z" />
+    <!-- Bottom-left screen frame -->
+    <path android:strokeColor="#B8000000" android:strokeWidth="4.5" android:strokeLineJoin="round"
+        android:pathData="M35,51 h25 a7,7 0 0 1 7,7 v14 a7,7 0 0 1 -7,7 h-25 a7,7 0 0 1 -7,-7 v-14 a7,7 0 0 1 7,-7 z" />
+    <!-- Bold diagonal S-seam ribbon -->
+    <path android:strokeColor="#FF000000" android:strokeWidth="12" android:strokeLineCap="round"
+        android:pathData="M44,41 L64,67" />
 </vector>

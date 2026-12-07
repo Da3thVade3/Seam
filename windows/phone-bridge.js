@@ -758,6 +758,8 @@ class PhoneBridge extends EventEmitter {
     // The screen on for the pointer (WAKEUP does nothing when it's on already). Through scrcpy only:
     // the phone's own input (Accessibility) can't press it.
     if (this.control && this.ctl === this.control) this.control.tap(ANDROID.WAKEUP);
+    const um = this._uhidMouse();
+    if (um) um.snapEdge(side, d, off);
     this._hover();
     this.emit('change');
   }
@@ -802,11 +804,15 @@ class PhoneBridge extends EventEmitter {
     const d = this._display();
     if (!k || !d || !k.mouse) return;
     const cfg = this.getSettings().kvm;
-    const scale = Math.max(1, Math.min(3.5, (d.dpi || 420) / 160)) * (cfg.speed || 1);
     const rawDx = Number(m.dx) || 0;
     const rawDy = Number(m.dy) || 0;
-    const dx = rawDx * scale;
-    const dy = rawDy * scale;
+    const um = this._uhidMouse();
+    const speed = cfg.speed || 1;
+    // With Native Android UHID mouse, Android applies its own ~1.0-1.5x pointer gain to raw HID
+    // deltas (NOT dpi/160). Track k.x/k.y at 0.85x of the sent HID delta so Samsung's real cursor
+    // always reaches 100% of every edge before Seam hands control back to the laptop.
+    const dx = um ? rawDx * speed * 0.85 : rawDx * Math.max(1, Math.min(3.5, (d.dpi || 420) / 160)) * speed;
+    const dy = um ? rawDy * speed * 0.85 : rawDy * Math.max(1, Math.min(3.5, (d.dpi || 420) / 160)) * speed;
     // Back over the edge toward this PC (after a little push, the resistance).
     const back = { left: [dx, k.x <= 0, -1], right: [dx, k.x >= d.w - 1, 1], top: [dy, k.y <= 0, -1], bottom: [dy, k.y >= d.h - 1, 1] }[k.side];
     if (back && back[1] && Math.sign(back[0]) === back[2]) {
@@ -817,9 +823,8 @@ class PhoneBridge extends EventEmitter {
     } else k.push = 0;
     k.x = Math.max(0, Math.min(d.w - 1, k.x + dx));
     k.y = Math.max(0, Math.min(d.h - 1, k.y + dy));
-    const um = this._uhidMouse();
     if (um) {
-      um.move(rawDx * (cfg.speed || 1), rawDy * (cfg.speed || 1));
+      um.move(rawDx * speed, rawDy * speed);
       return;
     }
     this._hover();

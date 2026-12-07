@@ -132,6 +132,13 @@ test('UhidMouse builds valid 7-byte HID reports, accumulates fractions, and dest
   assert.equal(inputs[inputs.length - 1][1].readInt8(5), -3);
   assert.equal(inputs[inputs.length - 1][1].readInt8(6), 2);
 
+  // Entry-edge snapping slams the hardware cursor to the entry edge
+  const beforeSnap = inputs.length;
+  m.snapEdge('left', { w: 2000, h: 1200 }, 0.5);
+  assert.ok(inputs.length > beforeSnap);
+  assert.equal(inputs[beforeSnap][1].readInt16LE(1), -4000);
+  assert.equal(inputs[beforeSnap][1].readInt16LE(3), -4000);
+
   // Toggling off destroys the UHID mouse
   assert.equal(getUhidMouse(ctl, false), null);
   assert.deepEqual(destroyed, [2]);

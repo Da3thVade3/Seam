@@ -75,9 +75,38 @@ class UhidMouse {
   }
 
   ensure() {
-    if (this.made) return;
+    if (this.made) return false;
     this.ctl.uhidCreate(ID, 0, 0, NAME, DESCRIPTOR);
     this.made = true;
+    return true;
+  }
+
+  // Slam Samsung/Android's hardware cursor to the exact entry edge so it starts aligned with
+  // Seam's edge tracker instead of spawning at the center of the screen.
+  snapEdge(side, d, off = 0.5) {
+    const justMade = this.ensure();
+    const runSnap = () => {
+      if (!this.made) return;
+      const sx = side === 'right' ? 4000 : -4000;
+      const sy = side === 'bottom' ? 4000 : -4000;
+      this._send(sx, sy, 0, 0);
+      const frac = Math.max(0, Math.min(1, Number(off) || 0.5));
+      const along = (side === 'left' || side === 'right') ? (d && d.h ? d.h : 0) : (d && d.w ? d.w : 0);
+      const target = Math.round(frac * along * 0.65);
+      if (target > 0) {
+        const chunks = Math.min(32, Math.max(1, Math.ceil(target / 24)));
+        const step = Math.round(target / chunks);
+        const isVert = side === 'left' || side === 'right';
+        for (let i = 0; i < chunks; i++) this._send(isVert ? 0 : step, isVert ? step : 0, 0, 0);
+      }
+    };
+    runSnap();
+    if (justMade) {
+      // On very first UHID creation in a session, Android's InputReader takes ~120ms to open the node.
+      this._snapMoved = false;
+      clearTimeout(this._snapTimer);
+      this._snapTimer = setTimeout(() => { if (!this._snapMoved) runSnap(); }, 160);
+    }
   }
 
   _send(dx, dy, vWheel, hWheel) {
@@ -92,6 +121,7 @@ class UhidMouse {
   }
 
   move(dx, dy) {
+    this._snapMoved = true;
     this.rx += Number(dx) || 0;
     this.ry += Number(dy) || 0;
     const ix = Math.trunc(this.rx);
@@ -133,6 +163,7 @@ class UhidMouse {
   }
 
   destroy() {
+    clearTimeout(this._snapTimer);
     if (!this.made) return;
     this.release();
     this.made = false;

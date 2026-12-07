@@ -1,8 +1,24 @@
 <p align="center">
-  <img src=".github/assets/icon.png" width="112" alt="TwinDesk icon">
+  <img src=".github/assets/icon.png" width="112" alt="Seam icon">
 </p>
 
-<h1 align="center"><a href="https://twin-desk.vercel.app">TwinDesk</a></h1>
+<h1 align="center"><a href="https://github.com/Da3thVade3/Seam">Seam</a></h1>
+
+<p align="center">
+  <b>Your devices, seamlessly joined — an enhanced fork of <a href="https://github.com/InukaAsith/TwinDesk">TwinDesk</a> by <a href="https://inukaasith.vercel.app">Inuka Asith</a> (GPL-3.0).</b><br>
+  One mouse and keyboard for every computer. Screens, sound, files, clipboard, notifications, cameras, calls and texts, shared.<br>
+  <sub>Installs cleanly side-by-side alongside original TwinDesk (<code>com.seam.app</code> on Android, <code>%APPDATA%\Seam</code> on Windows). Includes Seam Control Center UI, Android PiP, S-Pen palm lock &amp; drawing controls, per-screen adaptive quality, native drag-out Photos, and built-in Fork Sync.</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Da3thVade3/Seam/releases/latest"><b>Download Seam (Windows &amp; Android)</b></a> ·
+  <a href="https://github.com/InukaAsith/TwinDesk"><b>Original TwinDesk Upstream</b></a> ·
+  <a href="LICENSE"><b>GPL-3.0 License</b></a>
+</p>
+
+---
+
+### Original TwinDesk Overview
 
 <p align="center">
   <b>Your Mac, PC, Linux box, Android phone and iPhone, working as one desk.</b><br>

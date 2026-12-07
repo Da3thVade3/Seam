@@ -29,13 +29,13 @@ UI.tab({
       });
       return card;
     };
-    const nameEl = el('div', { class: 'about-name', text: 'TwinDesk', attrs: { 'data-literal': '' } });
+    const nameEl = el('div', { class: 'about-name', text: 'Seam', attrs: { 'data-literal': '' } });
     const verEl = el('div', { class: 'about-ver', attrs: { 'data-literal': '' } });
     const hero = el('div', { class: 'card about-hero keep-on' }, [
-      el('div', { class: 'about-icon', attrs: { role: 'img', 'aria-label': I18n.t('TwinDesk icon') } }),
+      el('div', { class: 'about-icon', attrs: { role: 'img', 'aria-label': I18n.t('Seam icon') } }),
       nameEl,
       verEl,
-      el('div', { class: 'about-tag', text: I18n.t('All your computers and phones as one desk') }),
+      el('div', { class: 'about-tag', text: I18n.t('All your computers and phones as one desk · Fork of TwinDesk') }),
     ]);
 
     // Updates: new releases of TwinDesk on GitHub.
@@ -46,7 +46,7 @@ UI.tab({
     const updGet = UI.button(I18n.t('Download'), () => api.openUpdate(), 'small primary'); // Install now where this copy updates in place
     const updWeb = UI.button(I18n.t('Download'), () => api.openLink('releases'), 'small'); // the release on GitHub, beside Install now
     const updSync = api.forkSync ? UI.button(I18n.t('Sync fork'), () => { if (forkCard) forkCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); runForkOp('sync', { strategy: 'safe' }); }, 'small primary') : null;
-    const updRow = UI.row('TwinDesk', '', [updStatus, updNotes, updUnskip, ...(updSync ? [updSync] : []), updGet, updWeb, updCheck], { literal: true });
+    const updRow = UI.row('Seam', '', [updStatus, updNotes, updUnskip, ...(updSync ? [updSync] : []), updGet, updWeb, updCheck], { literal: true });
     const updAuto = UI.switch((v) => api.setUpdates({ auto: v }), { label: I18n.t('Check for updates automatically') });
     // Install updates by themselves (shared/selfupdate.js), where this copy can update in place.
     const updInstall = UI.switch((v) => api.setUpdates({ install: v }), { label: I18n.t('Install updates automatically') });
@@ -64,7 +64,7 @@ UI.tab({
       const fStatus = el('span', { class: 'value' });
       const fCheckBtn = UI.button(I18n.t('Check upstream'), () => runForkOp('check'), 'small');
       const fSyncBtn = UI.button(I18n.t('Pull & update fork'), () => runForkOp('sync', { strategy: 'safe' }), 'small primary');
-      const fMainRow = UI.row('Fork sync (Da3thVade3/TwinDesk)', 'Pulls upstream updates and keeps your custom features on top', [fStatus, fSyncBtn, fCheckBtn], { literal: true });
+      const fMainRow = UI.row('Fork sync (Da3thVade3/Seam)', 'Pulls upstream TwinDesk updates and keeps your custom features on top', [fStatus, fSyncBtn, fCheckBtn], { literal: true });
 
       const fNote = UI.note('info', '');
       const fWarn = UI.note('warn', '');
@@ -204,11 +204,11 @@ UI.tab({
         instRow,
       ], { cls: 'keep-on' }),
       ...(forkCard ? [forkCard] : []),
-      UI.card(I18n.t('Made by'), [
-        UI.row('Inuka Asith', 'inukaasith.vercel.app', [link(I18n.t('Portfolio'), 'portfolio')]),
-        UI.row(I18n.t('Source code'), 'github.com/InukaAsith/TwinDesk', [link('GitHub', 'github')]),
-        UI.row(I18n.t('All releases'), I18n.t('Downloads for macOS, Windows and Linux'), [link(I18n.t('Releases'), 'releases')]),
-        UI.row(I18n.t('Log files'), I18n.t('What TwinDesk did and any crash, to attach to a bug report'), [link(I18n.t('Open log folder'), 'logs')]),
+      UI.card(I18n.t('Credits & Source'), [
+        UI.row('Seam (this fork)', 'github.com/Da3thVade3/Seam', [link('GitHub', 'github')], { literal: true }),
+        UI.row('Based on TwinDesk by Inuka Asith', 'Original project · github.com/InukaAsith/TwinDesk', [link('Upstream', 'upstream'), link(I18n.t('Portfolio'), 'portfolio')], { literal: true }),
+        UI.row(I18n.t('All releases'), I18n.t('Downloads for Windows and Android'), [link(I18n.t('Releases'), 'releases')]),
+        UI.row(I18n.t('Log files'), I18n.t('What Seam did and any crash, to attach to a bug report'), [link(I18n.t('Open log folder'), 'logs')]),
       ], { cls: 'keep-on' }),
       ...(editions ? [editions.card] : []),
       pc,
@@ -227,7 +227,7 @@ UI.tab({
         runForkOp('check', { fetch: false }); // fast local status on open; click Check upstream to fetch
       }
       const a = s.about || { app: {}, pc: {} };
-      nameEl.textContent = a.app.name || 'TwinDesk';
+      nameEl.textContent = a.app.name || 'Seam';
       verEl.textContent = I18n.t('Version {version}', { version: a.app.version || s.version || '' });
       thanksRow.setHint(a.app.thanks || '');
       thanksRow.hidden = !a.app.thanks;

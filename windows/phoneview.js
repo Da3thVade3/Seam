@@ -838,7 +838,7 @@ class PhoneViews extends EventEmitter {
   // ---- pinning ----
 
   static aumid(pkg) {
-    return 'org.macshare.phoneapp.' + crypto.createHash('sha1').update(pkg).digest('hex').slice(0, 10);
+    return 'com.seam.phoneapp.' + crypto.createHash('sha1').update(pkg).digest('hex').slice(0, 10);
   }
 
   // How this copy of TwinDesk opens one phone app: "TwinDesk.exe --phone-app=<package>".

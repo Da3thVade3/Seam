@@ -259,9 +259,9 @@ class Notifs extends EventEmitter {
     const n = code ? new this.Notification({
       title,
       icon,
-      toastXml: '<toast launch="' + xmlEsc('twindesk:open?app=' + encodeURIComponent(item.app) + '&name=' + encodeURIComponent(appName) + '&from=' + encodeURIComponent(item.from)) + '" activationType="protocol">'
+      toastXml: '<toast launch="' + xmlEsc('seam:open?app=' + encodeURIComponent(item.app) + '&name=' + encodeURIComponent(appName) + '&from=' + encodeURIComponent(item.from)) + '" activationType="protocol">'
         + '<visual><binding template="ToastGeneric"><text>' + xmlEsc(title) + '</text><text>' + xmlEsc(text) + '</text></binding></visual>'
-        + '<actions><action content="' + xmlEsc('Copy ' + code) + '" activationType="protocol" arguments="twindesk:copy?code=' + code + '"/></actions></toast>',
+        + '<actions><action content="' + xmlEsc('Copy ' + code) + '" activationType="protocol" arguments="seam:copy?code=' + code + '"/></actions></toast>',
     }) : new this.Notification({ title, icon, body: text });
     n.tdId = item.id;
     this.live.add(n);

@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <base href="../"><!-- multi-device: this page is windows/mesh/app.html; everything else loads from windows/ -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:">
-  <title>TwinDesk</title>
+  <title>Seam</title>
   <link rel="stylesheet" href="mesh/app.css">
   <link rel="stylesheet" href="mesh/app-pages.css">
   <link rel="stylesheet" href="../shared/phonehub.css">
@@ -31,7 +31,7 @@
     <div class="identity">
       <div class="app-mark" aria-hidden="true"></div>
       <div class="who">
-        <div class="app-name">TwinDesk<span class="mesh-pill" title="Multi-device is on: Mesh mode" data-i18n-title="Multi-device is on: Mesh mode">MESH</span></div>
+        <div class="app-name">Seam<span class="mesh-pill" title="Multi-device is on: Mesh mode" data-i18n-title="Multi-device is on: Mesh mode">MESH</span></div>
         <div class="peer"><span id="peer-dot" class="dot"></span><span id="peer-text" data-i18n>Not paired</span></div>
       </div>
     </div>
@@ -54,6 +54,7 @@
         <button id="pair-cancel" class="btn" data-i18n>Cancel</button>
       </div>
     </section>
+    <div id="subnav" class="seam-subnav" role="tablist" hidden></div>
     <div id="pages"></div>
   </main>
 
@@ -68,6 +69,7 @@
   <script src="../shared/ui-look.js"></script>
   <script src="../shared/otp.js"></script>
   <script src="../shared/ui-connection-doctor.js"></script>
+  <script src="../shared/ui-home.js"></script>
   <script src="mesh/ui-overview.js"></script>
   <script src="../shared/modload.js" data-src="mesh/ui-share.js"></script>
   <script src="../shared/modload.js" data-src="ui-receive.js"></script>
@@ -152,6 +154,7 @@
   <script src="../shared/modload.js" data-src="../shared/ui-drop.js"></script>
   <script src="../shared/sidebar-model.js"></script>
   <script src="../shared/ui-mesh-rest.js"></script>
+  <script src="../shared/ui-seam-nav.js"></script>
   <script src="mesh/app.js"></script>
 </body>
 </html>

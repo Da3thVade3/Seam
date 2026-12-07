@@ -75,7 +75,7 @@ class Updates(private val core: Core) {
         try {
             val req = Request.Builder().url(API)
                 .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "TwinDesk/$current")
+                .header("User-Agent", "Seam/$current")
                 .build()
             http.newCall(req).execute().use { res ->
                 if (res.code == 404) {
@@ -221,7 +221,7 @@ class Updates(private val core: Core) {
     }
 
     companion object {
-        private const val REPO = "Da3thVade3/TwinDesk"
+        private const val REPO = "Da3thVade3/Seam"
         private const val API = "https://api.github.com/repos/$REPO/releases/latest"
         const val RELEASES = "https://github.com/$REPO/releases"
         private const val FIRST_DELAY = 15_000L

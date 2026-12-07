@@ -24,7 +24,7 @@ const { TurnThread } = require('../../shared/turn.js');
 const P = require('../../shared/protocol.js');
 const usbadb = require('../../shared/usbadb.js');
 
-const APP_ID = 'com.twindesk.android';
+const APP_ID = 'com.seam.app';
 const TURN_PORT = 47802;
 const POLL_MS = 2000;
 const RETRY_MS = 15000; // a phone without TwinDesk (or not answering yet) is looked at again after this

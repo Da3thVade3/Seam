@@ -9,7 +9,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 
 class Shortcuts(core: Core) : Feature(core) {
-    private val category = "com.twindesk.android.SHARE_TARGET"
+    private val category = "com.seam.app.SHARE_TARGET"
 
     override fun onWelcome(host: Host) {
         runCatching {

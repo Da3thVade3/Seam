@@ -38,17 +38,17 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyTitle("TwinDesk Full KVM")]
-[assembly: System.Reflection.AssemblyProduct("TwinDesk")]
+[assembly: System.Reflection.AssemblyTitle("Seam Full KVM")]
+[assembly: System.Reflection.AssemblyProduct("Seam")]
 
 namespace TwinDesk.FullKvm
 {
     static class Paths
     {
-        public const string Service = "TwinDeskFullKvm";
-        public const string NodeService = "TwinDeskFullKvmNode";
-        public const string Pipe = "TwinDesk.kvm";
-        public static string Data { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TwinDesk"); } }
+        public const string Service = "SeamFullKvm";
+        public const string NodeService = "SeamFullKvmNode";
+        public const string Pipe = "Seam.kvm";
+        public static string Data { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Seam"); } }
         public static string Config { get { return Path.Combine(Data, "fullkvm.json"); } }
         public static string Machine { get { return Path.Combine(Data, "machine"); } }
         public static string Exe { get { return Process.GetCurrentProcess().MainModule.FileName; } }
@@ -581,7 +581,7 @@ namespace TwinDesk.FullKvm
             try
             {
                 string profile = sid == null ? null : Win.ProfilePath(sid);
-                string f = profile != null ? Path.Combine(profile, "AppData", "Roaming", "MacShare", "settings.json") : Path.Combine(Paths.Machine, "settings.json");
+                string f = profile != null ? Path.Combine(profile, "AppData", "Roaming", "Seam", "settings.json") : Path.Combine(Paths.Machine, "settings.json");
                 if (!File.Exists(f) || new FileInfo(f).Length > 1 << 20) return false;
                 Dictionary<string, object> d = Win.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(f));
                 object a;
@@ -606,7 +606,7 @@ namespace TwinDesk.FullKvm
                 if (sid == null || !Directory.Exists(Paths.Machine)) return;
                 string profile = Win.ProfilePath(sid);
                 if (profile == null) return;
-                string from = Path.Combine(profile, "AppData", "Roaming", "MacShare");
+                string from = Path.Combine(profile, "AppData", "Roaming", "Seam");
                 if (!Directory.Exists(from) || Linked(from) || Linked(Path.GetDirectoryName(from))) return;
                 string mine = DeviceId(Path.Combine(Paths.Machine, "device.json"));
                 string theirs = Trusted(Path.Combine(from, "device.json"), sid) ? DeviceId(Path.Combine(from, "device.json")) : null;

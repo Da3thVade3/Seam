@@ -247,22 +247,22 @@ async function packStore(arch) {
 }
 
 async function pack(arch) {
-  const name = (FULL_KVM ? 'TwinDesk-FullKVM-Setup-' : 'TwinDesk-Setup-') + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
+  const name = (FULL_KVM ? 'Seam-FullKVM-Setup-' : 'Seam-Setup-') + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
   console.log('Packaging ' + arch + '…');
   await builder.build({
     targets: builder.Platform.WINDOWS.createTarget('nsis', builder.Arch[arch]),
     projectDir: WIN,
     config: {
-      appId: 'org.macshare.windows',
-      productName: 'TwinDesk',
-      copyright: 'Copyright (C) 2026 inukaasith',
+      appId: 'com.seam.windows',
+      productName: 'Seam',
+      copyright: 'Copyright (C) 2026 inukaasith & Seam contributors (GPL-3.0)',
       electronVersion,
       directories: { app: STAGE, output: path.join(WIN, 'dist') },
       asar: false,
       npmRebuild: false,
       win: {
         icon: path.join(__dirname, 'icon.ico'),
-        executableName: 'TwinDesk',
+        executableName: 'Seam',
         // electron-builder signs with WIN_CSC_LINK when supplied. Don't silently release an
         // unsigned installer after the signing secret has been configured.
         forceCodeSigning: Boolean(process.env.WIN_CSC_LINK),
@@ -276,7 +276,7 @@ async function pack(arch) {
         uninstallerIcon: path.join(__dirname, 'icon.ico'),
         license: path.join(ROOT, 'LICENSE'),
         include: path.join(__dirname, FULL_KVM ? 'installer-fullkvm.nsh' : 'installer.nsh'),
-        shortcutName: 'TwinDesk',
+        shortcutName: 'Seam',
         createDesktopShortcut: true,
         createStartMenuShortcut: true,
         runAfterFinish: true,
@@ -290,21 +290,21 @@ async function pack(arch) {
 // TwinDesk Portable: electron-builder's portable .exe, which unpacks the app each run (as the user:
 // Run as administrator gives it its full level, windows/portable.js).
 async function packPortable(arch) {
-  const name = 'TwinDesk-Portable-' + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
-  console.log('Packaging TwinDesk Portable for ' + arch + '…');
+  const name = 'Seam-Portable-' + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
+  console.log('Packaging Seam Portable for ' + arch + '…');
   await builder.build({
     targets: builder.Platform.WINDOWS.createTarget('portable', builder.Arch[arch]),
     projectDir: WIN,
     config: {
-      appId: 'org.macshare.windows',
-      productName: 'TwinDesk',
-      copyright: 'Copyright (C) 2026 inukaasith',
+      appId: 'com.seam.windows',
+      productName: 'Seam',
+      copyright: 'Copyright (C) 2026 inukaasith & Seam contributors (GPL-3.0)',
       electronVersion,
       directories: { app: STAGE, output: path.join(WIN, 'dist') },
       asar: false,
       npmRebuild: false,
-      win: { icon: path.join(__dirname, 'icon.ico'), executableName: 'TwinDesk', forceCodeSigning: Boolean(process.env.WIN_CSC_LINK) },
-      portable: { artifactName: name, requestExecutionLevel: 'user', unpackDirName: 'TwinDesk-Portable' },
+      win: { icon: path.join(__dirname, 'icon.ico'), executableName: 'Seam', forceCodeSigning: Boolean(process.env.WIN_CSC_LINK) },
+      portable: { artifactName: name, requestExecutionLevel: 'user', unpackDirName: 'Seam-Portable' },
     },
   });
   console.log('Done: ' + path.join(WIN, 'dist', name));

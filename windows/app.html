@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:">
-  <title>TwinDesk</title>
+  <title>Seam</title>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="app-pages.css">
   <link rel="stylesheet" href="../shared/phonehub.css">
@@ -28,7 +28,7 @@
     <div class="identity">
       <div class="app-mark" aria-hidden="true"></div>
       <div class="who">
-        <div class="app-name">TwinDesk</div>
+        <div class="app-name">Seam</div>
         <div class="peer"><span id="peer-dot" class="dot"></span><span id="peer-text" data-i18n>Not paired</span></div>
       </div>
     </div>
@@ -50,6 +50,7 @@
         <button id="pair-cancel" class="btn" data-i18n>Cancel</button>
       </div>
     </section>
+    <div id="subnav" class="seam-subnav" role="tablist" hidden></div>
     <div id="pages"></div>
   </main>
 
@@ -67,6 +68,7 @@
   <script src="../shared/ui-nowplaying.js"></script>
   <script src="../shared/ui-connection-doctor.js"></script>
   <script src="../shared/ui-meshmgr.js"></script>
+  <script src="../shared/ui-home.js"></script>
   <script src="ui-overview.js"></script>
   <script src="../shared/modload.js" data-src="ui-share.js"></script>
   <script src="../shared/modload.js" data-src="ui-receive.js"></script>
@@ -141,6 +143,7 @@
   <script src="../shared/ui-web.js"></script>
   <script src="../shared/modload.js" data-src="../shared/ui-drop.js"></script>
   <script src="../shared/ui-tour.js"></script>
+  <script src="../shared/ui-seam-nav.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

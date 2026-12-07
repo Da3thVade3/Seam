@@ -32,7 +32,7 @@ const Modes = require('../../shared/phonemodes.js');
 const { NativeScreen } = require('../../shared/nativescreen.js');
 
 const T = P.T;
-const APP_ID = 'com.twindesk.android';
+const APP_ID = 'com.seam.app';
 const POLL_MS = 3000;
 // adb's older TCP mode: unlike wireless debugging it doesn't need a Wi-Fi network (Android switches
 // wireless debugging off on a Wi-Fi Direct link), and stays on until the phone restarts.

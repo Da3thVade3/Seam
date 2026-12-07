@@ -35,33 +35,25 @@
 ; uninstaller and the file copy: a running TwinDesk is closed rather than asked about, and the old
 ; app folder goes, so every file is the new version's (none left over from earlier releases).
 !macro customCheckAppRunning
-  nsExec::Exec 'taskkill /f /t /im TwinDesk.exe'
+  nsExec::Exec 'taskkill /f /t /im Seam.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper.exe'
   nsExec::Exec 'taskkill /f /im macshare-winhelper-multi.exe'
   nsExec::Exec 'taskkill /f /im macshare-calls.exe'
-  ; Windows 11's first-level menu (shellmenu.js): Explorer's COM surrogate holds its DLL; removing
-  ; the package lets it go (the app registers it again when it starts).
-  nsExec::Exec 'powershell -NoProfile -NonInteractive -Command "Get-AppxPackage -Name TwinDesk.Shell | Remove-AppxPackage"'
   !insertmacro RecoverCursor
   Sleep 500
   RMDir /r "$INSTDIR\resources\app"
 !macroend
 
 !macro customInstall
-  ; Renamed from MacShare: its rules (and its Program Files folder's exe) go.
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="MacShare"'
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="MacShare (TCP 47800)"'
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk" program="$INSTDIR\TwinDesk.exe"'
-  nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk" dir=in action=allow program="$INSTDIR\TwinDesk.exe" profile=any enable=yes'
-  ; This PC also listens (PC ↔ PC host), so the port gets its own rule.
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (TCP 47800)"'
-  nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk (TCP 47800)" dir=in action=allow protocol=TCP localport=47800 program="$INSTDIR\TwinDesk.exe" profile=any enable=yes'
-  ; A phone: adb finds its wireless debugging over mDNS (phone-bridge.js).
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (adb)"'
-  nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk (adb)" dir=in action=allow program="$INSTDIR\resources\app\windows\vendor\adb\adb.exe" profile=any enable=yes'
-  ; The input lane in the helper (native/tdfast, Lane.cs): its UDP socket is the helper's.
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (input lane)"'
-  nsExec::Exec 'netsh advfirewall firewall add rule name="TwinDesk (input lane)" dir=in action=allow protocol=UDP program="$INSTDIR\resources\app\windows-helper\bin\macshare-winhelper.exe" profile=any enable=yes'
+  ; Seam side-by-side firewall rules (does not touch TwinDesk rules)
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Seam" program="$INSTDIR\Seam.exe"'
+  nsExec::Exec 'netsh advfirewall firewall add rule name="Seam" dir=in action=allow program="$INSTDIR\Seam.exe" profile=any enable=yes'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Seam (TCP 47800)"'
+  nsExec::Exec 'netsh advfirewall firewall add rule name="Seam (TCP 47800)" dir=in action=allow protocol=TCP localport=47800 program="$INSTDIR\Seam.exe" profile=any enable=yes'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Seam (adb)"'
+  nsExec::Exec 'netsh advfirewall firewall add rule name="Seam (adb)" dir=in action=allow program="$INSTDIR\resources\app\windows\vendor\adb\adb.exe" profile=any enable=yes'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Seam (input lane)"'
+  nsExec::Exec 'netsh advfirewall firewall add rule name="Seam (input lane)" dir=in action=allow protocol=UDP program="$INSTDIR\resources\app\windows-helper\bin\macshare-winhelper.exe" profile=any enable=yes'
   ; The phone as a drive goes through Windows' WebDAV client (phonedrive.js), which refuses files
   ; over 50 MB unless this says otherwise: 4 GB, its maximum (read when WebClient next starts).
   nsExec::Exec 'reg add HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters /v FileSizeLimitInBytes /t REG_DWORD /d 4294967295 /f'
@@ -91,13 +83,13 @@
   nsExec::Exec 'powershell -NoProfile -NonInteractive -Command "Get-AppxPackage -Name TwinDesk.Shell | Remove-AppxPackage"'
   DeleteRegKey HKCU "Software\TwinDesk\ShellMenu"
   nsExec::Exec 'certutil -delstore TrustedPeople TwinDesk'
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk" program="$INSTDIR\TwinDesk.exe"'
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (TCP 47800)"'
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (adb)"'
-  nsExec::Exec 'netsh advfirewall firewall delete rule name="TwinDesk (input lane)"'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Seam" program="$INSTDIR\Seam.exe"'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Seam (TCP 47800)"'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Seam (adb)"'
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="Seam (input lane)"'
   ; The pinned Mac apps' Start menu folder is per user (the app makes it in Roaming).
   SetShellVarContext current
-  RMDir /r "$APPDATA\Microsoft\Windows\Start Menu\Programs\TwinDesk Apps"
+  RMDir /r "$APPDATA\Microsoft\Windows\Start Menu\Programs\Seam Apps"
   RMDir /r "$APPDATA\Microsoft\Windows\Start Menu\Programs\MacShare Apps"
   ; Explorer › Send to › "<peer> (TwinDesk)" (sendto.js).
   Delete "$APPDATA\Microsoft\Windows\SendTo\* (TwinDesk).lnk"

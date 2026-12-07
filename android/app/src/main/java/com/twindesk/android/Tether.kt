@@ -367,7 +367,7 @@ class TetherVpn : VpnService() {
     }
 
     companion object {
-        const val STOP = "com.twindesk.android.TETHER_VPN_STOP"
+        const val STOP = "com.seam.app.TETHER_VPN_STOP"
         @Volatile var running: TetherVpn? = null
 
         fun stop(ctx: Context) {

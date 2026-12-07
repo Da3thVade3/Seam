@@ -40,7 +40,7 @@ const { load: loadSettings, save: storeSettings } = mod('mesh/settings');
 const { SvcLink } = require('./svc-link.js');
 
 const log = (...a) => console.log('[machine]', ...a);
-const SOCK = process.env.TWINDESK_KVM_SOCK || (process.platform === 'win32' ? '\\\\.\\pipe\\TwinDesk.kvm' : '/run/twindesk/kvm.sock');
+const SOCK = process.env.TWINDESK_KVM_SOCK || (process.platform === 'win32' ? '\\\\.\\pipe\\Seam.kvm' : '/run/twindesk/kvm.sock');
 
 // The pairings, read only: here nobody can pair again, so a host that answers bad_token (the person
 // paired again while signed in) mustn't make us forget it for good. Changes stay in memory; the

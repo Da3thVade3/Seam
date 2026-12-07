@@ -79,11 +79,11 @@ jobs:
       - name: Keep the installers with the run
         uses: actions/upload-artifact@v4
         with:
-          name: twindesk-windows-unsigned
+          name: seam-windows-unsigned
           path: |
-            windows/dist/TwinDesk-Setup-*.exe
-            windows/dist/TwinDesk-FullKVM-Setup-*.exe
-            windows/dist/TwinDesk-Portable-*.exe
+            windows/dist/Seam-Setup-*.exe
+            windows/dist/Seam-FullKVM-Setup-*.exe
+            windows/dist/Seam-Portable-*.exe
           if-no-files-found: error
 
       - name: Upload to the release
@@ -93,5 +93,5 @@ jobs:
         run: |
           pre=""; [ "${{ inputs.edition }}" = full-kvm ] && pre="--prerelease"
           gh release view "${{ inputs.tag }}" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --draft $pre --target main --title "${{ inputs.tag }}" --notes ""
-          if [ "${{ inputs.edition }}" = full-kvm ]; then gh release upload "${{ inputs.tag }}" windows/dist/TwinDesk-FullKVM-Setup-*.exe --clobber
-          else gh release upload "${{ inputs.tag }}" windows/dist/TwinDesk-Setup-*.exe windows/dist/TwinDesk-Portable-*.exe --clobber; fi
+          if [ "${{ inputs.edition }}" = full-kvm ]; then gh release upload "${{ inputs.tag }}" windows/dist/Seam-FullKVM-Setup-*.exe --clobber
+          else gh release upload "${{ inputs.tag }}" windows/dist/Seam-Setup-*.exe windows/dist/Seam-Portable-*.exe --clobber; fi

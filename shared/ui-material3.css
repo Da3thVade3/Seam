@@ -502,3 +502,250 @@
 .m3 ::-webkit-scrollbar-thumb:hover {
   background: var(--m3-outline);
 }
+
+/* ---------- Seam Option A: Sub-Tab Pill Strip & Control Center ---------- */
+.seam-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 32px 6px;
+  max-width: 960px;
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--m3-surface, var(--bg));
+  border-bottom: 1px solid var(--m3-outline-variant, var(--line));
+}
+.seam-subnav[hidden] { display: none; }
+.seam-sub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--m3-outline-variant, var(--line));
+  background: var(--m3-surface-container, var(--card));
+  color: var(--ink);
+  font: 550 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.seam-sub-pill:hover {
+  background: var(--m3-surface-high, var(--hover));
+}
+.seam-sub-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.seam-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+}
+.seam-pill-dot.on { background: #34c759; }
+.seam-pill-dot.warn { background: #ff9f0a; }
+.seam-sub-pill.active .seam-pill-dot.on { background: #a7f3d0; }
+.seam-pill-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--m3-primary-container, rgba(10, 132, 255, 0.18));
+  color: var(--m3-on-primary-container, var(--accent));
+}
+.seam-sub-pill.active .seam-pill-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.seam-home-card {
+  padding: 16px 18px !important;
+}
+.seam-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.seam-sec-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--m3-on-primary-container, var(--muted));
+  text-transform: uppercase;
+}
+.seam-dev-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.seam-dev-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 6px 2px;
+}
+.seam-dev-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--m3-outline-variant, var(--line));
+  background: var(--m3-surface, var(--bg));
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+.seam-dev-chip:hover {
+  background: var(--m3-surface-high, var(--hover));
+}
+.seam-dev-chip.selected {
+  border-color: var(--accent);
+  background: var(--m3-primary-container, rgba(10, 132, 255, 0.12));
+}
+.seam-dev-name {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.seam-dev-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.seam-home-sec {
+  margin-bottom: 20px;
+}
+.seam-qa-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 780px) {
+  .seam-qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.seam-qa-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 15px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--m3-outline-variant, var(--line));
+  background: var(--m3-surface-container, var(--card));
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.seam-qa-tile:hover {
+  background: var(--m3-surface-high, var(--hover));
+  transform: translateY(-1px);
+}
+.seam-qa-tile.active {
+  background: var(--m3-primary-container, rgba(10, 132, 255, 0.16));
+  border-color: var(--accent);
+}
+.seam-qa-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.seam-qa-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--m3-primary-container, rgba(10, 132, 255, 0.14));
+  color: var(--m3-on-primary-container, var(--accent));
+}
+.seam-qa-ico svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+}
+.seam-qa-tile.active .seam-qa-ico {
+  background: var(--accent);
+  color: #ffffff;
+}
+.seam-qa-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--m3-surface-high, rgba(128, 128, 128, 0.15));
+  color: var(--muted);
+}
+.seam-qa-badge.on {
+  background: rgba(52, 199, 89, 0.2);
+  color: #248a3d;
+}
+@media (prefers-color-scheme: dark) {
+  .seam-qa-badge.on { color: #5ce67a; }
+}
+.seam-qa-title {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.seam-qa-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.seam-home-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 780px) {
+  .seam-home-split { grid-template-columns: 1fr; }
+}
+.seam-jump-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.seam-jump-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: background 0.14s ease;
+}
+.seam-jump-item:hover {
+  background: var(--m3-surface-high, var(--hover));
+}
+.seam-jump-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--m3-primary-container, rgba(10, 132, 255, 0.14));
+  color: var(--m3-on-primary-container, var(--accent));
+  flex: 0 0 auto;
+}
+.seam-jump-ico svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+}
+.seam-jump-text { flex: 1; min-width: 0; }
+.seam-jump-title { font-size: 13.5px; font-weight: 600; }
+.seam-jump-hint { font-size: 12px; color: var(--muted); }
+.seam-jump-chev { font-size: 18px; color: var(--muted); }

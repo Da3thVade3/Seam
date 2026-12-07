@@ -361,8 +361,8 @@ class Messages(private val hub: Hub, private val core: Core) {
     }
 
     companion object {
-        private const val SENT = "com.twindesk.android.SMS_SENT"
-        private const val MMS_SENT = "com.twindesk.android.MMS_SENT"
+        private const val SENT = "com.seam.app.SMS_SENT"
+        private const val MMS_SENT = "com.seam.app.MMS_SENT"
         private val SMS_COLS = arrayOf("_id", "address", "body", "date", "type", "thread_id")
         private val MMS_COLS = arrayOf("_id", "date", "msg_box", "thread_id")
     }

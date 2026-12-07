@@ -13,8 +13,8 @@ const fs = require('fs');
 const path = require('path');
 const { digestOf } = require('./selfupdate.js');
 
-const REPO = 'InukaAsith/TwinDesk';
-const NAME = (version) => `TwinDesk-${version}-full.apk`;
+const REPO = 'Da3thVade3/Seam';
+const NAME = (version) => `Seam-${version}-full.apk`;
 
 // A copy that's already here: vendor/ (in the app) or the Android build's dist/ (a checkout).
 function localApk(vendor, dist) {
@@ -36,14 +36,15 @@ async function fullApk({ vendor, dist, version, cacheDir, fetch = globalThis.fet
   const name = NAME(version);
   const file = path.join(cacheDir, name);
   if (fs.existsSync(file)) return file; // checked when it was downloaded (renamed into place only then)
-  const head = { 'User-Agent': 'TwinDesk', Accept: 'application/vnd.github+json' };
-  const rel = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/v${version}`, { headers: head });
-  if (rel.status === 404) throw new Error(`TwinDesk ${version} isn’t released on GitHub yet`);
+  const head = { 'User-Agent': 'Seam', Accept: 'application/vnd.github+json' };
+  let rel = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/v${version}`, { headers: head });
+  if (rel.status === 404) rel = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/v${version}-fullkvm`, { headers: head });
+  if (rel.status === 404) throw new Error(`Seam ${version} isn’t released on GitHub yet`);
   if (!rel.ok) throw new Error(`GitHub didn’t answer (${rel.status})`);
   const asset = ((await rel.json()).assets || []).find((a) => a && a.name === name);
   if (!asset) throw new Error(`the ${version} release has no ${name}`);
   const want = digestOf(asset);
-  const res = await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'TwinDesk' }, redirect: 'follow' });
+  const res = await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'Seam' }, redirect: 'follow' });
   if (!res.ok || !res.body) throw new Error(`the download failed (${res.status})`);
   fs.mkdirSync(cacheDir, { recursive: true });
   // Older versions' copies go: one at a time.

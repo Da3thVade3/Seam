@@ -831,7 +831,7 @@ class PeerCaptureService : Service() {
 
     companion object {
         const val ID = 19
-        const val STOP = "com.twindesk.android.PEER_SCREEN_STOP"
+        const val STOP = "com.seam.app.PEER_SCREEN_STOP"
     }
 }
 

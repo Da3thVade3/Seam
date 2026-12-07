@@ -152,7 +152,8 @@ private fun grad(a: Long, b: Long) = listOf(Color(a), Color(b))
 
 // The pages, with the Mac's tile colours and groups.
 private enum class Tab(val title: String, val icon: ImageVector, val colors: List<Color>, val group: String) {
-    // Overview: the computer itself, only while connected; Connection: pairing, Nearby, the link.
+    // Home: Seam Control Center; Overview: the computer itself, only while connected; Connection: pairing, Nearby, the link.
+    Home("Home", Ico.overview, grad(0xFF5AC8FA, 0xFF0A84FF), ""),
     Overview("Overview", Ico.overview, grad(0xFF8E8E93, 0xFF636366), ""),
     Connection("Connection", Ico.link, grad(0xFF5AC8FA, 0xFF0A84FF), ""),
     // On the computer, from this phone (Hub.kt): their settings here.
@@ -185,7 +186,7 @@ private fun peerShown(core: Core, t: Tab): Boolean {
     val p = core.peer
     val mine = p.myCaps()
     return when (t) {
-        Tab.Overview, Tab.Connection, Tab.General, Tab.About -> true
+        Tab.Home, Tab.Overview, Tab.Connection, Tab.General, Tab.About -> true
         Tab.Screen -> p.can("screen")
         Tab.Clipboard -> p.can("clip")
         Tab.Notifications -> p.can("notifs")
@@ -212,9 +213,27 @@ private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store)?.let { s -
     else -> listOf(Tab.Connection, Tab.Screen, Tab.Files, Tab.Clipboard)
 }
 // Overview only while connected (elsewhere, Connection shows); with a phone, only what it can do.
-private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
+private fun shown(core: Core, t: Tab) = (t == Tab.Home) || (core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
     (t != Tab.Deck || (core.host != null && core.deck.offered)) && // the computer has the Deck on
-    if (peerMode(core)) peerShown(core, t) else t != Tab.Overview || core.host != null
+    if (peerMode(core)) peerShown(core, t) else t != Tab.Overview || core.host != null)
+
+// Seam Option A: 5 top-level destinations grouping all existing pages cleanly.
+private enum class SeamSection(val title: String, val icon: ImageVector, val colors: List<Color>, val tabs: List<Tab>) {
+    Home("Home", Ico.overview, grad(0xFF5AC8FA, 0xFF0A84FF), listOf(Tab.Home)),
+    Screen("Screen", Ico.display, grad(0xFF64D2FF, 0xFF0A84FF), listOf(Tab.Screen, Tab.Sound, Tab.Cursor, Tab.Keyboard, Tab.Remote, Tab.Deck, Tab.Media, Tab.Camera)),
+    Files("Files", Ico.files, grad(0xFF32D74B, 0xFF00C7BE), listOf(Tab.Photos, Tab.Files, Tab.FileAccess, Tab.Drop, Tab.Clipboard, Tab.Rezume, Tab.Activity)),
+    Phone("Phone", Ico.bell, grad(0xFFFF6482, 0xFFFF375F), listOf(Tab.Calls, Tab.Messages, Tab.Notifications)),
+    Settings("Settings", Ico.general, grad(0xFF98989D, 0xFF636366), listOf(Tab.Overview, Tab.Connection, Tab.General, Tab.About)),
+}
+
+private fun sectionOf(t: Tab): SeamSection =
+    SeamSection.entries.firstOrNull { t in it.tabs } ?: SeamSection.Settings
+
+private fun sectionTabs(core: Core, sec: SeamSection): List<Tab> =
+    sec.tabs.filter { shown(core, it) }
+
+private fun sectionIsOn(core: Core, sec: SeamSection): Boolean =
+    sec != SeamSection.Home && sectionTabs(core, sec).any { isOn(core, it) }
 
 // The sidebar's green dot: the page's feature is on.
 private fun isOn(core: Core, t: Tab): Boolean = if (peerMode(core)) when (t) {
@@ -256,14 +275,12 @@ private fun wifiOnly(core: Core, t: Tab) = (t == Tab.Sound || t == Tab.Photos) &
 fun App(core: Core, resumed: Int) {
     val v by core.version.collectAsState()
     @Suppress("UNUSED_EXPRESSION") v; @Suppress("UNUSED_EXPRESSION") resumed // re-read Core on every bump
-    var tab by rememberSaveable { mutableStateOf(Tab.Connection) }
-    // Connected (to a computer or a phone): its Overview (from Connection); not connected: Connection in its place.
+    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    val lastInSection = remember { mutableMapOf<SeamSection, Tab>() }
+    lastInSection[sectionOf(tab)] = tab
     val connected = core.host != null || core.peer.connected
-    var wasConnected by rememberSaveable { mutableStateOf(false) }
-    if (connected && !wasConnected && tab == Tab.Connection) tab = Tab.Overview
-    wasConnected = connected
     if (!connected && tab == Tab.Overview) tab = Tab.Connection
-    if (!shown(core, tab)) tab = if (connected) Tab.Overview else Tab.Connection // a page the other device can't do
+    if (!shown(core, tab)) tab = Tab.Home // fallback to Control Center if a page isn't available for this peer
     @Suppress("UNUSED_EXPRESSION") NavOrder.version.intValue // redraw when arranged
     val BOTTOM = bottom(core).filter { core.moduleOn(it.name.lowercase()) } // General › Modules
     var more by rememberSaveable { mutableStateOf(false) }
@@ -362,70 +379,75 @@ fun App(core: Core, resumed: Int) {
         Tab.entries.firstOrNull { it.name == name }?.takeIf { shown(core, it) }?.let { tab = it; more = false }
     }
 
+    val pickSection: (SeamSection, (Tab) -> Unit) -> Unit = { sec, navTo ->
+        val vis = sectionTabs(core, sec)
+        if (vis.isNotEmpty()) {
+            val saved = lastInSection[sec]?.takeIf { it in vis }
+            navTo(saved ?: vis.first())
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(pal.content)) {
         if (wide) {
             Row(Modifier.safeDrawingPadding()) {
-                Sidebar(core, v, tab) { tab = it }
-                // the page in a rounded sheet beside the sidebar, as the phone's under its branding
-                Box(Modifier.weight(1f).fillMaxHeight().padding(top = 10.dp, end = 10.dp, bottom = 10.dp).clip(RoundedCornerShape(28.dp)).background(pal.sheet)) {
-                    Page(core, v, resumed, tab, Modifier.fillMaxSize())
+                Sidebar(core, v, tab, onSection = { sec -> pickSection(sec) { tab = it } }) { tab = it }
+                // the page in a rounded sheet beside the sidebar, with sub-tab pills when the section has multiple pages
+                Column(Modifier.weight(1f).fillMaxHeight().padding(top = 10.dp, end = 10.dp, bottom = 10.dp).clip(RoundedCornerShape(28.dp)).background(pal.sheet)) {
+                    SeamSubTabs(core, v, tab) { tab = it }
+                    Page(core, v, resumed, tab, Modifier.weight(1f).fillMaxWidth()) { tab = it }
                 }
             }
         } else {
-            // Back: through the pages visited, in order (More counts as one); with none left,
-            // Android's own Back (leaves the app).
-            val history = remember { androidx.compose.runtime.mutableStateListOf<Pair<Tab, Boolean>>() }
-            val go = { t: Tab, m: Boolean ->
-                if ((tab to more) != (t to m)) {
-                    history.add(tab to more)
+            val history = remember { androidx.compose.runtime.mutableStateListOf<Tab>() }
+            val go = { t: Tab ->
+                if (tab != t) {
+                    history.add(tab)
                     if (history.size > 40) history.removeAt(0)
-                    tab = t; more = m
+                    tab = t
                 }
             }
             androidx.activity.compose.BackHandler(enabled = history.isNotEmpty()) {
                 var back = history.removeAt(history.lastIndex)
-                while (!shown(core, back.first) && history.isNotEmpty()) back = history.removeAt(history.lastIndex) // Overview after a disconnect
-                if (shown(core, back.first)) { tab = back.first; more = back.second }
+                while (!shown(core, back) && history.isNotEmpty()) back = history.removeAt(history.lastIndex)
+                if (shown(core, back)) tab = back
             }
             Column(Modifier.safeDrawingPadding()) {
-                if (!more && tab == BOTTOM.first()) TopIdentity(core, v) // TwinDesk on the main page only
+                if (tab == Tab.Home) TopIdentity(core, v) // Seam branding on the Control Center
                 else Spacer(Modifier.height(10.dp))
-                // The page in a big rounded sheet under the branding; the bar floats at its bottom.
                 Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(pal.sheet)) {
-                if (more) MoreList(core, v, BOTTOM, Modifier.weight(1f)) { go(it, false) }
-                else Page(core, v, resumed, tab, Modifier.weight(1f))
-                // Line icons, the selected one on a pill of the accent colour, a label under each.
-                // The bar floats off the edges, rounded (the tablet keeps the sidebar). Search is the
-                // round button at the right (Search.kt). Holding the bar opens Arrange.
-                PhoneBottomChrome(buildList {
-                    for (t in BOTTOM) add(BottomDest(
-                        if (t == Tab.Connection) tr("Connect") else tr(t.title),
-                        t.icon, !more && tab == t, isOn(core, t),
-                    ) { go(t, false) })
-                    add(BottomDest(tr("More"), Ico.more, more || tab !in BOTTOM, false) { go(tab, true) })
-                }, search = if (NavOrder.searchButton(core.store)) {
-                    {
-                        Box(
-                            Modifier.size(60.dp).shadow(14.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
-                                .clip(RoundedCornerShape(50)).background(pal.card).clickable { Search.open.value = true },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(Ico.search, tr("Search"), tint = pal.text, modifier = Modifier.size(24.dp)) }
-                    }
-                } else null)
+                    SeamSubTabs(core, v, tab) { go(it) }
+                    Page(core, v, resumed, tab, Modifier.weight(1f)) { go(it) }
+                    val curSec = sectionOf(tab)
+                    PhoneBottomChrome(buildList {
+                        for (sec in SeamSection.entries) {
+                            if (sectionTabs(core, sec).isEmpty()) continue
+                            add(BottomDest(tr(sec.title), sec.icon, curSec == sec, sectionIsOn(core, sec)) {
+                                pickSection(sec) { go(it) }
+                            })
+                        }
+                    }, search = if (NavOrder.searchButton(core.store)) {
+                        {
+                            Box(
+                                Modifier.size(60.dp).shadow(14.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
+                                    .clip(RoundedCornerShape(50)).background(pal.card).clickable { Search.open.value = true },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Ico.search, tr("Search"), tint = pal.text, modifier = Modifier.size(24.dp)) }
+                        }
+                    } else null)
                 }
             }
         }
     }
 }
 
-// The top of the sidebar: the logo, TwinDesk, and who is connected (the Mac's `.identity`).
+// The top of the sidebar: the logo, Seam, and who is connected.
 @Composable
 private fun Identity(core: Core, v: Int, logo: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Logo(logo)
         Column(Modifier.padding(start = 12.dp)) {
-            Text("TwinDesk", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = pal.text)
+            Text("Seam", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = pal.text)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val h = core.host
                 val ph = core.peer.takeIf { it.connected }
@@ -447,20 +469,47 @@ private fun Identity(core: Core, v: Int, logo: Int) {
 }
 
 @Composable
-private fun Sidebar(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
+private fun Sidebar(core: Core, v: Int, tab: Tab, onSection: (SeamSection) -> Unit, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    Column(Modifier.width(250.dp).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
+    val curSec = sectionOf(tab)
+    Column(Modifier.width(240.dp).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
         Box(Modifier.padding(start = 4.dp, bottom = 18.dp)) { Identity(core, v, 54) }
         SearchField() // Search.kt
-        Devices(core, v) { go(Tab.Overview) }
-        var group: String? = null
-        val custom = NavOrder.load(core.store) != null // arranged: no groups' gaps
-        for (t in ordered(core).filter { shown(core, it) }) {
-            val g = if (custom && t.group != "bottom") "" else t.group
-            if (g == "bottom" && group != "bottom") Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(pal.line))
-            else if (group != null && g != group) Spacer(Modifier.height(10.dp))
-            group = g
-            NavItem(t.icon, t.colors, tr(t.title), tab == t, isOn(core, t), isNew = NewMark.page(core, t.name)) { go(t) }
+        Devices(core, v) { go(Tab.Home) }
+        for (sec in SeamSection.entries) {
+            if (sectionTabs(core, sec).isEmpty()) continue
+            if (sec == SeamSection.Settings) Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(pal.line))
+            NavItem(sec.icon, sec.colors, tr(sec.title), curSec == sec, sectionIsOn(core, sec), isNew = false) { onSection(sec) }
+        }
+    }
+}
+
+@Composable
+private fun SeamSubTabs(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
+    @Suppress("UNUSED_EXPRESSION") v
+    val vis = sectionTabs(core, sectionOf(tab))
+    if (vis.size <= 1) return
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (t in vis) {
+            val active = t == tab
+            val on = isOn(core, t)
+            val shape = RoundedCornerShape(50)
+            Row(
+                Modifier.clip(shape)
+                    .background(if (active) pal.accent else pal.card)
+                    .border(1.dp, if (active) pal.accent else pal.line, shape)
+                    .clickable { go(t) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(tr(t.title), color = if (active) Color.White else pal.text, fontSize = 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                if (on) Dot(if (active) Color(0xFFA7F3D0) else pal.good, 6)
+            }
         }
     }
 }
@@ -582,7 +631,7 @@ private fun MoreList(core: Core, v: Int, BOTTOM: List<Tab>, modifier: Modifier, 
 }
 
 @Composable
-private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier) {
+private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier, goTab: (Tab) -> Unit = {}) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     LaunchedEffect(tab) { NewMark.see(core, tab.name) } // shown: its New pill goes
     // Drop: the conversation fills the page, which doesn't scroll (its messages do).
@@ -592,8 +641,10 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
     }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
         Column(Modifier.widthIn(max = 820.dp)) {
-            if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
+            if (tab == Tab.Home) HomePage(core, v, goTab)
+            else if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
             else when (tab) {
+                Tab.Home -> Unit // above
                 Tab.Overview -> OverviewPage(core, v, connection = false)
                 Tab.Connection -> OverviewPage(core, v, connection = true)
                 Tab.Calls -> CallsPage(core, v)
@@ -650,6 +701,163 @@ private fun Secondary(label: String, color: Color = pal.text, onClick: () -> Uni
 private fun NotConnected(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     Note(tr("Not connected. Connect to {name} from the Connection page.", "name" to them(core)), "warn")
+}
+
+// ---- Seam Control Center (Home) ----
+
+@Composable
+private fun HomePage(core: Core, v: Int, goTab: (Tab) -> Unit) {
+    @Suppress("UNUSED_EXPRESSION") v
+    val ctx = LocalContext.current
+    val host = core.host
+    val peer = core.peer
+    val s = core.screen
+    val extOn = host != null && s.sharing && s.mode == "extend"
+    val mirOn = host != null && s.sharing && (s.mode == "mirror" || s.mode == "custom")
+    val sndOn = host != null && (core.sync.get("audio", "in") || core.macSound.playing)
+    val palmOn = core.store.flag("screen.penLock", false)
+    val clipOn = host != null && (core.sync.get("clipboard", "in") || core.sync.get("clipboard", "out"))
+
+    PageHead(tr("Control Center"), tr("Connected devices and 1-tap controls."))
+
+    // Connected devices & pairing
+    MacCard(tr("Connected devices")) {
+        @Suppress("UNUSED_EXPRESSION") v
+        if (host != null) {
+            val active = !peerMode(core)
+            MacRow(
+                host.name,
+                listOfNotNull(tr("Connected"), tr(core.net.via), core.link.rttMs?.let { "$it ms" }).joinToString(" · "),
+                first = true,
+            ) {
+                if (peer.connected) Secondary(if (active) tr("Active") else tr("Focus")) { core.selectPeerView(false) }
+                Primary(tr("Screen")) { ctx.startActivity(Intent(ctx, ViewerActivity::class.java)) }
+            }
+        }
+        if (peer.connected) {
+            val active = peerMode(core)
+            MacRow(peer.peerName, tr("Android device · Connected"), first = host == null) {
+                if (host != null) Secondary(if (active) tr("Active") else tr("Focus")) { core.selectPeerView(true) }
+                if (peer.can("screen")) Secondary(tr("Screen")) { PeerScreen.view(peer, ctx) }
+            }
+        }
+        if (host == null && !peer.connected) {
+            val near = core.hosts().firstOrNull { core.isNear(it.id) }
+            MacRow(
+                if (near != null) near.name else tr("No device connected"),
+                if (near != null) tr("Nearby · Tap to connect") else tr("Open Seam on your laptop or pair a new device"),
+                first = true,
+            ) {
+                if (near != null) Primary(tr("Connect")) { core.connect(near) }
+                else Primary(tr("Pair device")) { goTab(Tab.Connection) }
+            }
+        } else {
+            MacRow(tr("Devices & pairing"), tr("Switch devices, scan QR or manage connections")) {
+                Secondary(tr("Connection")) { goTab(Tab.Connection) }
+            }
+        }
+    }
+
+    // 1-Tap Quick Actions (2-column Material 3 tiles)
+    @Composable
+    fun QaTile(
+        title: String,
+        sub: String,
+        icon: ImageVector,
+        active: Boolean,
+        badge: String,
+        modifier: Modifier,
+        onClick: () -> Unit,
+    ) {
+        val shape = RoundedCornerShape(20.dp)
+        Column(
+            modifier
+                .clip(shape)
+                .background(if (active) pal.accentSoft else pal.card)
+                .border(1.dp, if (active) pal.accent else pal.line, shape)
+                .clickable(onClick = onClick)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(
+                    Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(if (active) pal.accent else pal.chip),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, null, tint = if (active) Color.White else pal.accent, modifier = Modifier.size(18.dp))
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(if (active) pal.good.copy(alpha = 0.2f) else pal.chip).padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(badge, color = if (active) pal.good else pal.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(title, color = pal.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QaTile(tr("Extend Display"), tr("2nd monitor"), Ico.display, extOn, if (extOn) tr("LIVE") else tr("Off"), Modifier.weight(1f)) {
+                if (host == null) goTab(Tab.Connection)
+                else if (extOn) s.control(share = false)
+                else {
+                    s.control(share = true, mode = "extend")
+                    ctx.startActivity(Intent(ctx, ViewerActivity::class.java))
+                }
+            }
+            QaTile(tr("Mirror Screen"), tr("Duplicate screen"), Ico.display, mirOn, if (mirOn) tr("LIVE") else tr("Off"), Modifier.weight(1f)) {
+                if (host == null) goTab(Tab.Connection)
+                else if (mirOn) s.control(share = false)
+                else {
+                    s.control(share = true, mode = "mirror")
+                    ctx.startActivity(Intent(ctx, ViewerActivity::class.java))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QaTile(tr("Laptop Sound"), tr("Play PC audio"), Ico.audio, sndOn, if (sndOn) tr("ON") else tr("Off"), Modifier.weight(1f)) {
+                if (host == null) goTab(Tab.Connection)
+                else core.sync.set("audio", "in", !core.sync.get("audio", "in"))
+            }
+            QaTile(tr("S-Pen Palm Lock"), tr("Pen-only touch"), Ico.cursor, palmOn, if (palmOn) tr("ON") else tr("Off"), Modifier.weight(1f)) {
+                s.setOpt("screen.penLock", !palmOn)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QaTile(tr("Clipboard Sync"), tr("Copy & paste"), Ico.clipboard, clipOn, if (clipOn) tr("ON") else tr("Off"), Modifier.weight(1f)) {
+                if (host == null) goTab(Tab.Connection)
+                else {
+                    val next = !clipOn
+                    core.sync.set("clipboard", "in", next)
+                    core.sync.set("clipboard", "out", next)
+                }
+            }
+            QaTile(tr("Send Files"), tr("Share to PC"), Ico.files, false, tr("Open"), Modifier.weight(1f)) {
+                goTab(Tab.Files)
+            }
+        }
+    }
+
+    // Quick Jumps to key features
+    MacCard(tr("Shortcuts")) {
+        @Suppress("UNUSED_EXPRESSION") v
+        if (host != null) {
+            MacRow(tr("Computer controls"), tr("Lock, sleep, ring & volume for {name}", "name" to host.name), first = true) {
+                Secondary(tr("Overview")) { goTab(Tab.Overview) }
+            }
+        }
+        MacRow(tr("Photos & File access"), tr("Share camera roll and browse files"), first = host == null) {
+            Secondary(tr("Photos")) { goTab(Tab.Photos) }
+        }
+        MacRow(tr("Notifications & Calls"), tr("Phone alerts, texts and calls on PC")) {
+            Secondary(tr("Phone")) { goTab(Tab.Notifications) }
+        }
+        MacRow(tr("Seam Updates & Credits"), tr("Version {ver} · Fork of TwinDesk", "ver" to BuildConfig.VERSION_NAME)) {
+            Secondary(tr("About")) { goTab(Tab.About) }
+        }
+    }
 }
 
 // ---- Overview ----
@@ -2363,19 +2571,19 @@ private fun AboutPage(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Logo(110)
-        Text("TwinDesk", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = pal.text, modifier = Modifier.padding(top = 10.dp))
+        Text("Seam", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = pal.text, modifier = Modifier.padding(top = 10.dp))
         Text(tr("Version {version}", "version" to BuildConfig.VERSION_NAME), color = pal.muted)
-        Text(tr("Use your computer and phone together as one workspace."), color = pal.muted, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
+        Text(tr("All your devices, seamlessly joined · Fork of TwinDesk"), color = pal.muted, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
     }
     val ctx = LocalContext.current
     val open = { url: String -> ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     val u = core.updates
     if (!BuildConfig.UPDATER) MacCard(tr("Updates")) {
-        MacRow("TwinDesk", tr("Version {current}. F-Droid installs new versions.", "current" to u.current), first = true)
+        MacRow("Seam", tr("Version {current}. F-Droid installs new versions.", "current" to u.current), first = true)
     } else MacCard(tr("Updates")) {
         @Suppress("UNUSED_EXPRESSION") v
         MacRow(
-            "TwinDesk",
+            "Seam",
             when {
                 u.checking -> tr("Checking…")
                 u.error.isNotEmpty() -> tr("Couldn’t check: {error}", "error" to u.error)
@@ -2388,14 +2596,13 @@ private fun AboutPage(core: Core, v: Int) {
         ) {
             @Suppress("UNUSED_EXPRESSION") v
             if (u.available && u.download != null) {
-                // In place, over this TwinDesk: no reinstall.
                 val label = when (u.stage) {
                     "downloading" -> tr("Downloading… {percent}%", "percent" to (u.progress * 100).toInt())
                     "installing" -> tr("Installing…")
                     else -> tr("Install now")
                 }
                 Primary(label) { if (u.stage != "downloading" && u.stage != "installing") u.installNow() }
-                Secondary(tr("Download")) { u.open() } // the APK from GitHub, in the browser
+                Secondary(tr("Download")) { u.open() }
             } else if (u.available) Primary(tr("Download")) { u.open() }
             if (!u.checking) Secondary(tr("Check now")) { u.checkNow() }
         }
@@ -2403,18 +2610,19 @@ private fun AboutPage(core: Core, v: Int) {
         SwitchRow(tr("Check automatically"), tr("Looks for new releases on GitHub every few hours"), u.auto) { u.auto = it }
         SwitchRow(tr("Install automatically"), tr("Downloads a new version and installs it when no computer is connected. Settings and permissions stay"), u.install) { u.install = it }
     }
-    MacCard(tr("Made by")) {
-        MacRow("Inuka Asith", "inukaasith.vercel.app", first = true) { Secondary(tr("Portfolio")) { open("https://inukaasith.vercel.app") } }
-        MacRow(tr("Source code"), "github.com/InukaAsith/TwinDesk") { Secondary("GitHub") { open("https://github.com/InukaAsith/TwinDesk") } }
-        MacRow(tr("Releases"), tr("New versions for every platform")) { Secondary(tr("Open")) { open("https://github.com/InukaAsith/TwinDesk/releases") } }
+    MacCard(tr("Credits & Source")) {
+        MacRow("Seam (this fork)", "github.com/Da3thVade3/Seam", first = true) { Secondary("GitHub") { open("https://github.com/Da3thVade3/Seam") } }
+        MacRow("Based on TwinDesk by Inuka Asith", "github.com/InukaAsith/TwinDesk") { Secondary(tr("Upstream")) { open("https://github.com/InukaAsith/TwinDesk") } }
+        MacRow("Inuka Asith", "inukaasith.vercel.app") { Secondary(tr("Portfolio")) { open("https://inukaasith.vercel.app") } }
+        MacRow(tr("Releases"), tr("Seam downloads for Windows and Android")) { Secondary(tr("Open")) { open("https://github.com/Da3thVade3/Seam/releases") } }
     }
     MacCard(tr("License")) {
-        MacRow(tr("GNU General Public License v3"), tr("Free and open source. Copyright © 2026 inukaasith"), first = true) {
-            Secondary(tr("Read")) { open("https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE") }
+        MacRow(tr("GNU General Public License v3"), tr("Free and open source. Copyright © 2026 inukaasith & Seam contributors"), first = true) {
+            Secondary(tr("Read")) { open("https://github.com/Da3thVade3/Seam/blob/main/LICENSE") }
         }
         MacRow(tr("Screen, input and sound over wireless debugging"), "scrcpy-server (Apache-2.0)")
         MacRow(tr("Network"), "OkHttp (Apache-2.0)")
     }
-    Text(tr("Crafted with ☕ and ❤️ in Sri Lanka 🇱🇰"), color = pal.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    Text(tr("Original TwinDesk crafted with ☕ and ❤️ in Sri Lanka 🇱🇰"), color = pal.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp))
 }

@@ -21,7 +21,7 @@ function fakeFetch({ digest = `sha256:${sha}`, release = true, data = body } = {
     calls.push(url);
     if (url.includes('/releases/tags/')) {
       if (!release) return { ok: false, status: 404 };
-      return { ok: true, status: 200, json: async () => ({ assets: [{ name: 'TwinDesk-3.3.3-full.apk', digest, size: data.length, browser_download_url: 'https://dl/full.apk' }] }) };
+      return { ok: true, status: 200, json: async () => ({ assets: [{ name: 'Seam-3.3.3-full.apk', digest, size: data.length, browser_download_url: 'https://dl/full.apk' }] }) };
     }
     return { ok: true, status: 200, headers: { get: () => String(data.length) }, body: stream(data) };
   };
@@ -35,7 +35,7 @@ function fakeFetch({ digest = `sha256:${sha}`, release = true, data = body } = {
 
   const f1 = fakeFetch();
   const got = await fullApk({ ...none, fetch: f1.fetch });
-  assert.strictEqual(got, path.join(cacheDir, 'TwinDesk-3.3.3-full.apk'));
+  assert.strictEqual(got, path.join(cacheDir, 'Seam-3.3.3-full.apk'));
   assert.ok(fs.readFileSync(got).equals(body));
   assert.ok(f1.calls[0].endsWith('/releases/tags/v3.3.3'));
 

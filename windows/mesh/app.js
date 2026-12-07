@@ -18,13 +18,14 @@
   // ORDER places each tab (the tab files' own order is the fallback), as in ../app.js.
   const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, 'mac-pc': 2, 'pc-mac': 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, deck: 3, activity: 4, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, rezume: 5, terminal: 5, web: 5, airplay: 5, iossign: 5, meshmgr: 5 };
   const GROUP_LABEL = { 1: 'Phone', 2: 'Displays', 3: 'Input & Deck', 4: 'Sharing', 5: 'System & Tools' };
-  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, 'mac-pc': 11, 'pc-mac': 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, deck: 23, activity: 39, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, rezume: 62, terminal: 63, web: 65, airplay: 66, iossign: 67, meshmgr: 68, multi: 95, fullkvm: 96, biounlock: 97, debug: 98, general: 100, about: 110 };
+  const ORDER = { home: -10, overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, 'mac-pc': 11, 'pc-mac': 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, deck: 23, activity: 39, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, rezume: 62, terminal: 63, web: 65, airplay: 66, iossign: 67, meshmgr: 68, multi: 95, fullkvm: 96, biounlock: 97, debug: 98, general: 100, about: 110 };
   const orderOf = (d) => ORDER[UI.baseOf(d)] ?? d.order ?? 50; // a kind's own version of a page (variantOf): the page's place
+  const useSeamNav = typeof window.SeamNav === 'object' && typeof window.SeamNav.create === 'function';
   let lastGroup;
   let gap = null; // the gap before the current group (hidden with the group: renderSidebar)
   const custom = UI.navCustom(); // Arrange (shared/ui-arrange.js)
   for (const def of UI.arrangeSort(UI.tabs.slice().sort((a, b) => orderOf(a) - orderOf(b)))) {
-    if (def.navHidden) { // reached another way (the phone tile)
+    if (def.navHidden || useSeamNav) {
       views.set(def.id, UI.lazyView(def, buildPage, { navBtn: el('button'), stateEl: el('span') }));
       continue;
     }
@@ -52,7 +53,8 @@
     nav.append(el('li', {}, [navBtn]));
     views.set(def.id, UI.lazyView(def, buildPage, { navBtn, stateEl, navLabel, gap }));
   }
-  UI.arrangeHold(nav);
+  if (!useSeamNav) UI.arrangeHold(nav);
+  const seamNav = useSeamNav ? window.SeamNav.create({ nav, subnav: $('subnav'), views, orderOf, show: (id, user) => show(id, user) }) : null;
 
   function buildPage(def) {
     const page = el('section', { class: 'page', id: 'page-' + def.id, hidden: true, attrs: { role: 'tabpanel' } });
@@ -191,22 +193,26 @@
       // Hidden for the device now in session: its version of this page (shared/ui-kinds.js), else the start.
       if (hide && current === v && UI.tourPeek !== v.def.id) { const twin = UI.webDev ? v.def.id : UI.pick(v.def.id, s); show(twin !== v.def.id ? twin : M.firstSection(kindOfState(s), availableFor(kindOfState(s))), false); }
     }
-    // A group with every tab hidden takes its gap with it.
-    for (const v of views.values()) if (v.gap) v.gap.hidden = [...views.values()].every((x) => x.gap !== v.gap || !x.navBtn.parentElement || x.navBtn.parentElement.hidden);
-    // A TV or a web device picked: the pages it can't use, below a line, for another computer (shared/ui-mesh-rest.js).
-    if (UI.meshRest) UI.meshRest(nav, views, s, (id, pcId, selected) => {
-      UI.webDev = null;
-      if (goAfter) clearTimeout(goAfter.timer);
-      const go = () => { if (goAfter) clearTimeout(goAfter.timer); goAfter = null; show(id, true); };
-      if (selected && !UI.isTv(UI.state || s)) return go();
-      goAfter = { id: pcId, go, timer: setTimeout(go, 1500) }; // the state push with the new selection runs it
-      Promise.resolve(api.selectPeer(pcId)).catch(() => go());
-    });
-    for (const v of views.values()) {
-      let b = v.def.badge ? v.def.badge(s) : v.def.phase ? 'P' + v.def.phase : '';
-      if (b === 'on' && !linked(s) && !FeatureArt.FREE.includes(v.def.id)) b = 'warn'; // on, but nothing connected: it waits (yellow), it isn't working
-      v.stateEl.className = 'state' + (b === 'on' ? ' on' : b === 'warn' ? ' warn' : '');
-      v.stateEl.textContent = b === 'on' || b === 'warn' ? '' : b || '';
+    if (seamNav) {
+      seamNav.sync(current, s, linked(s));
+    } else {
+      // A group with every tab hidden takes its gap with it.
+      for (const v of views.values()) if (v.gap) v.gap.hidden = [...views.values()].every((x) => x.gap !== v.gap || !x.navBtn.parentElement || x.navBtn.parentElement.hidden);
+      // A TV or a web device picked: the pages it can't use, below a line, for another computer (shared/ui-mesh-rest.js).
+      if (UI.meshRest) UI.meshRest(nav, views, s, (id, pcId, selected) => {
+        UI.webDev = null;
+        if (goAfter) clearTimeout(goAfter.timer);
+        const go = () => { if (goAfter) clearTimeout(goAfter.timer); goAfter = null; show(id, true); };
+        if (selected && !UI.isTv(UI.state || s)) return go();
+        goAfter = { id: pcId, go, timer: setTimeout(go, 1500) }; // the state push with the new selection runs it
+        Promise.resolve(api.selectPeer(pcId)).catch(() => go());
+      });
+      for (const v of views.values()) {
+        let b = v.def.badge ? v.def.badge(s) : v.def.phase ? 'P' + v.def.phase : '';
+        if (b === 'on' && !linked(s) && !FeatureArt.FREE.includes(v.def.id)) b = 'warn'; // on, but nothing connected: it waits (yellow), it isn't working
+        v.stateEl.className = 'state' + (b === 'on' ? ' on' : b === 'warn' ? ' warn' : '');
+        v.stateEl.textContent = b === 'on' || b === 'warn' ? '' : b || '';
+      }
     }
   }
 
@@ -465,6 +471,7 @@
   nav.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
+    if (seamNav) return seamNav.moveFocus(e.key === 'ArrowDown' ? 1 : -1);
     const ids = [...views.keys()].filter((id) => { const v = views.get(id); return !v.def.navHidden && !(v.def.hidden && UI.state && v.def.hidden(UI.state)); });
     const i = ids.indexOf(current.def.id) + (e.key === 'ArrowDown' ? 1 : -1);
     const next = ids[(i + ids.length) % ids.length];
@@ -477,7 +484,7 @@
 
   api.onState(render);
   api.getState().then((s) => {
-    show((s.ui && s.ui.tab) === 'phone' && !(s.phone && s.phone.connected) ? 'connection' : (s.ui && s.ui.tab) || 'connection', false);
+    show((s.ui && s.ui.tab) === 'phone' && !(s.phone && s.phone.connected) ? 'home' : (s.ui && s.ui.tab) || 'home', false);
     if (window.Tour) Tour.maybe(s); // new here: the tour, once; after an update: What's new (shared/ui-tour.js)
     render(s);
   });

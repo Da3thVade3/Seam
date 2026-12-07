@@ -75,7 +75,7 @@
     </queries>
 
     <application
-        android:label="TwinDesk"
+        android:label="Seam"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.TwinDesk"

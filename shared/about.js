@@ -10,15 +10,16 @@ const fs = require('fs');
 
 const LINKS = {
   portfolio: 'https://inukaasith.vercel.app',
-  github: 'https://github.com/InukaAsith/TwinDesk',
-  releases: 'https://github.com/InukaAsith/TwinDesk/releases',
-  licence: 'https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE',
-  siteDownload: 'https://twin-desk.vercel.app/#download', // the tour (shared/ui-tour.js): installing on the other device
+  github: 'https://github.com/Da3thVade3/Seam',
+  releases: 'https://github.com/Da3thVade3/Seam/releases',
+  licence: 'https://github.com/Da3thVade3/Seam/blob/main/LICENSE',
+  upstream: 'https://github.com/InukaAsith/TwinDesk',
+  siteDownload: 'https://github.com/Da3thVade3/Seam/releases/latest',
   siteIphone: 'https://twin-desk.vercel.app/#iphone',
-  siteAndroid: 'https://twin-desk.vercel.app/#android',
+  siteAndroid: 'https://github.com/Da3thVade3/Seam/releases/latest',
 };
 
-const NAME = { darwin: 'TwinDesk for macOS', win32: 'TwinDesk for Windows', linux: 'TwinDesk for Linux' };
+const NAME = { darwin: 'Seam for macOS', win32: 'Seam for Windows', linux: 'Seam for Linux' };
 const THANKS = { darwin: 'DeskPad (virtual display header, MIT)' };
 const ARCH = { x64: '64-bit Intel/AMD (x64)', arm64: 'ARM 64-bit (arm64)', ia32: '32-bit (x86)' };
 
@@ -62,7 +63,7 @@ function aboutInfo(app) {
   const v = process.versions;
   return {
     app: {
-      name: NAME[process.platform] || 'TwinDesk',
+      name: NAME[process.platform] || 'Seam',
       thanks: THANKS[process.platform] || '',
       version: appVersion(app),
       electron: v.electron || '',

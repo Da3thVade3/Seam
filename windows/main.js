@@ -80,7 +80,7 @@ const { normalize, apply: applySettings } = require('./settings');
 // only shows toasts for an id it knows, and electron.exe's path works.
 // The Store's MSIX: the package's own app id (storepkg.js).
 const Store = require('./storepkg');
-const AUMID = Store.STORE ? Store.AUMID : app.isPackaged ? 'org.macshare.windows' : process.execPath;
+const AUMID = Store.STORE ? Store.AUMID : app.isPackaged ? 'com.seam.windows' : process.execPath;
 
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 // Every sent video frame says "show me now" (RTP playout delay 0/0), the lowest latency
@@ -88,9 +88,8 @@ app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 // (jitterBufferTarget). FlexFEC repairs lost packets without a resend round trip; it costs bandwidth
 // only while packets are lost. The Mac sets the same trials.
 app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:0/WebRTC-FlexFEC-03/Enabled/WebRTC-FlexFEC-03-Advertised/Enabled/');
-// Renamed MacShare → TwinDesk: settings, pairing and keys stay in the folder they've always been
-// in (Electron would follow the new product name). A dev copy's --user-data-dir still wins.
-if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'MacShare'));
+// Side-by-side Seam userData folder (%APPDATA%\Seam) so Seam never collides with original TwinDesk (%APPDATA%\MacShare).
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'Seam'));
 require('../shared/applog.js').start(app); // console.* and crashes into the log folder, both apps
 require('./encoder').start(app); // General › Advanced › Hardware encoder (#133), both apps: a switch read at startup
 // Screen share codec (shared/screencodec.js): H.265 available in WebRTC, so the
@@ -110,8 +109,8 @@ if (!app.requestSingleInstanceLock()) {
   // A pinned Mac app starts "TwinDesk.exe --mac-app=<id>": open it, else show the window.
   // twindesk: links (a toast's Copy, Explorer's TwinDesk menu) come to this copy of TwinDesk.
   // The Store's MSIX declares twindesk: in its manifest; an NSIS install registers itself.
-  if (Store.STORE) { /* the manifest's */ } else if (app.isPackaged) app.setAsDefaultProtocolClient('twindesk');
-  else app.setAsDefaultProtocolClient('twindesk', process.execPath, [path.resolve(process.argv[1] || '.')]);
+  if (Store.STORE) { /* the manifest's */ } else if (app.isPackaged) app.setAsDefaultProtocolClient('seam');
+  else app.setAsDefaultProtocolClient('seam', process.execPath, [path.resolve(process.argv[1] || '.')]);
   app.on('second-instance', (_e, argv) => {
     if (argv.includes('--hidden')) return; // Windows' startup apps, after the Full KVM service started us at sign-in
     if (openLink(argv)) return;
@@ -126,7 +125,7 @@ if (!app.requestSingleInstanceLock()) {
 // the app on the phone), twindesk:go?tab=… (a page). True: it was one of them.
 function openLink(argv) {
   if (explorer && explorer.handle(argv)) return true; // Explorer's TwinDesk › Import / Capture from phone
-  const a = (argv || []).find((x) => /^twindesk:/i.test(String(x)));
+  const a = (argv || []).find((x) => /^(?:seam|twindesk):/i.test(String(x)));
   if (!a) return false;
   let u;
   try { u = new URL(a); } catch (_) { return true; }
@@ -422,7 +421,7 @@ function start() {
 
   vdd = new Vdd({ helper, onChange: pushState });
   // Notifications both ways, Send files, copy/paste files with shortcuts
-  notifs = new Notifs({ link, helper, settings, save: saveSettings, selfIds: [AUMID, 'org.macshare.windows'], peerName, onChange: pushState });
+  notifs = new Notifs({ link, helper, settings, save: saveSettings, selfIds: [AUMID, 'com.seam.windows'], peerName, onChange: pushState });
   historyKeeper = new HistoryKeeper({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   fileClip = new FileClip({ link, helper, fileDrop, fileRecv, dragRecv, settings, peerName, popup: (kind, text) => hud.show(kind, text), onChange: pushState });
   // A paste Windows copies itself (dragrecv.js) — its files skip filerecv.js.
@@ -887,7 +886,7 @@ function loadReZumeNow() {
   });
   rezume.on('change', pushState);
   rezume.on('opened', (o) => hud && hud.show('home', { key: o.how === 'sent' ? 'Sent to {name}: {title}' : 'From {name}: {title}', vars: { name: peerName(), title: o.title } }));
-  rezumeShelf = new ReZumeShelf({ rezume, cfg: () => settings.rezume, peerName, appIcon: path.join(__dirname, 'assets', 'icon.png'), appId: 'org.macshare.windows.rezume' });
+  rezumeShelf = new ReZumeShelf({ rezume, cfg: () => settings.rezume, peerName, appIcon: path.join(__dirname, 'assets', 'icon.png'), appId: 'com.seam.windows.rezume' });
   rezume.apply();
   return rezume;
 }

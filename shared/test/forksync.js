@@ -37,7 +37,7 @@ const runGit = (cwd, args) => execFileSync('git', ['-C', cwd, ...args], { encodi
   runGit(fork, ['init', '-b', 'main']);
   runGit(fork, ['config', 'user.email', 'test@example.com']);
   runGit(fork, ['config', 'user.name', 'Test']);
-  runGit(fork, ['remote', 'add', 'origin', 'https://github.com/Da3thVade3/TwinDesk.git']);
+  runGit(fork, ['remote', 'add', 'origin', 'https://github.com/Da3thVade3/Seam.git']);
   runGit(fork, ['remote', 'add', 'upstream', 'https://github.com/InukaAsith/TwinDesk.git']);
 
   // Base commit (v3.3.2)
@@ -67,7 +67,7 @@ const runGit = (cwd, args) => execFileSync('git', ['-C', cwd, ...args], { encodi
   // Check detects 1 clean commit behind, zero overlap
   const st1 = await ForkSync.check({ repo: fork, fetch: false });
   assert.strictEqual(st1.ok, true);
-  assert.strictEqual(st1.forkRepo, 'Da3thVade3/TwinDesk');
+  assert.strictEqual(st1.forkRepo, 'Da3thVade3/Seam');
   assert.strictEqual(st1.behind, 1);
   assert.strictEqual(st1.needsReview, false);
   assert.strictEqual(st1.latestTag, 'v3.3.3');

@@ -88,7 +88,7 @@ const { apply: applySettings, migrateKvm, load: loadSettings, save: storeSetting
 // only shows toasts for an id it knows, and electron.exe's path works.
 // The Store's MSIX: the package's own app id (storepkg.js).
 const Store = require('../storepkg');
-const AUMID = Store.STORE ? Store.AUMID : app.isPackaged ? 'org.macshare.windows' : process.execPath;
+const AUMID = Store.STORE ? Store.AUMID : app.isPackaged ? 'com.seam.windows' : process.execPath;
 
 // ../main.js has set the command-line switches (WebRTC) and the user data folder before handing over.
 if (!app.requestSingleInstanceLock()) {
@@ -99,8 +99,8 @@ if (!app.requestSingleInstanceLock()) {
   // A pinned Mac app starts "TwinDesk.exe --mac-app=<id>": open it, else show the window.
   // twindesk: links (a toast's Copy, Explorer's TwinDesk menu) come to this copy of TwinDesk.
   // The Store's MSIX declares twindesk: in its manifest; an NSIS install registers itself.
-  if (Store.STORE) { /* the manifest's */ } else if (app.isPackaged) app.setAsDefaultProtocolClient('twindesk');
-  else app.setAsDefaultProtocolClient('twindesk', process.execPath, [path.resolve(process.argv[1] || '.')]);
+  if (Store.STORE) { /* the manifest's */ } else if (app.isPackaged) app.setAsDefaultProtocolClient('seam');
+  else app.setAsDefaultProtocolClient('seam', process.execPath, [path.resolve(process.argv[1] || '.')]);
   app.on('second-instance', (_e, argv) => {
     if (argv.includes('--hidden')) return; // Windows' startup apps, after the Full KVM service started us at sign-in
     if (openLink(argv)) return;
@@ -115,7 +115,7 @@ if (!app.requestSingleInstanceLock()) {
 // itself: the app on the phone it came from), twindesk:go?tab=… (a page). True: it was one of them.
 function openLink(argv) {
   if (explorer && explorer.handle(argv)) return true; // Explorer's TwinDesk › Import / Capture from phone
-  const a = (argv || []).find((x) => /^twindesk:/i.test(String(x)));
+  const a = (argv || []).find((x) => /^(?:seam|twindesk):/i.test(String(x)));
   if (!a) return false;
   let u;
   try { u = new URL(a); } catch (_) { return true; }
@@ -546,7 +546,7 @@ function start() {
   // Notifications both ways, Send files, copy/paste files with shortcuts
   notifs = new Notifs({
     consent,
-    bus: hub.bus, mesh, helper, settings, save: saveSettings, selfIds: [AUMID, 'org.macshare.windows'],
+    bus: hub.bus, mesh, helper, settings, save: saveSettings, selfIds: [AUMID, 'com.seam.windows'],
     peerName: (id) => ((mesh.get(id) || {}).name || ''), selfName: () => device.name, onChange: pushState,
   });
   consent.on('change', () => { // a device's pair: its policies (and its keys) again
@@ -1922,7 +1922,7 @@ function updateTray(s = buildState()) {
   const sharing = s.pcScreen.mode !== 'off';
   const found = s.found.filter((d) => !s.peer || d.id !== s.peer.id);
   const rtt = connected && s.link.rtt != null ? ' · ' + s.link.rtt + ' ms' : '';
-  tray.setToolTip('TwinDesk: ' + statusLine(s));
+  tray.setToolTip('Seam: ' + statusLine(s));
   // Rebuild only when something in the menu changed (state pushes are frequent).
   const watching = screen.sentAccept === true;
   const host = s.paired && s.paired.macName;
@@ -2071,7 +2071,7 @@ function loadReZumeNow() {
   });
   rezume.on('change', pushState);
   rezume.on('opened', (o) => hud && hud.show('home', { key: o.how === 'sent' ? 'Sent to {name}: {title}' : 'From {name}: {title}', vars: { name: name(), title: o.title } }));
-  rezumeShelf = new ReZumeShelf({ rezume, cfg: () => settings.rezume, peerName: name, appIcon: path.join(__dirname, '..', 'assets', 'icon.png'), appId: 'org.macshare.windows.rezume' });
+  rezumeShelf = new ReZumeShelf({ rezume, cfg: () => settings.rezume, peerName: name, appIcon: path.join(__dirname, '..', 'assets', 'icon.png'), appId: 'com.seam.windows.rezume' });
   rezume.apply();
   return rezume;
 }

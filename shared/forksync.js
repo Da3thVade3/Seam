@@ -11,7 +11,7 @@ const { execFile } = require('child_process');
 
 const UPSTREAM_REPO = 'InukaAsith/TwinDesk';
 const UPSTREAM_URL = `https://github.com/${UPSTREAM_REPO}.git`;
-const DEFAULT_FORK_REPO = 'Da3thVade3/TwinDesk';
+const DEFAULT_FORK_REPO = 'Da3thVade3/Seam';
 
 // Map of custom fork features -> files they own, used to warn before merging when upstream
 // changes overlap with something already implemented in the fork.
@@ -243,7 +243,7 @@ async function check({ repo: preferred, fetch = true } = {}) {
   if (!repo) {
     return {
       ok: false,
-      error: 'Local TwinDesk fork repository not found. Set its path or clone Da3thVade3/TwinDesk.',
+      error: 'Local Seam fork repository not found. Set its path or clone Da3thVade3/Seam.',
     };
   }
   await ensureUpstream(repo);
@@ -528,23 +528,23 @@ async function updateAndroidDevices({ repo: preferred, apkPath } = {}) {
 
   let apk = apkPath && fs.existsSync(apkPath) ? apkPath : '';
   if (!apk) {
-    const dlDir = path.join(os.homedir(), 'Downloads', 'TwinDesk');
+    const dlDir = path.join(os.homedir(), 'Downloads', 'Seam');
     fs.mkdirSync(dlDir, { recursive: true });
     const ver = readVersion(repo);
     const wantTag = ver ? `v${ver}-fullkvm` : '';
     const tryTags = [wantTag, ver ? `v${ver}` : '', ''].filter((x, i, a) => a.indexOf(x) === i);
     for (const tag of tryTags) {
-      const args = ['release', 'download', ...(tag ? [tag] : []), '-R', forkRepo, '-p', 'TwinDesk-*-full.apk', '-D', dlDir, '--clobber'];
+      const args = ['release', 'download', ...(tag ? [tag] : []), '-R', forkRepo, '-p', 'Seam-*-full.apk', '-D', dlDir, '--clobber'];
       const dl = await runCmd('gh', args, { cwd: repo, timeout: 120000 });
       if (dl.ok) break;
     }
     const found = fs.readdirSync(dlDir)
-      .filter((f) => /^TwinDesk-.*-full\.apk$/i.test(f))
+      .filter((f) => /^(?:Seam|TwinDesk)-.*-full\.apk$/i.test(f))
       .map((f) => ({ f: path.join(dlDir, f), mt: fs.statSync(path.join(dlDir, f)).mtimeMs }))
       .sort((a, b) => b.mt - a.mt);
     if (found.length) apk = found[0].f;
   }
-  if (!apk) return { ok: false, error: 'No signed TwinDesk-*-full.apk found. Click Build Android first.' };
+  if (!apk) return { ok: false, error: 'No signed Seam-*-full.apk found. Click Build Android first.' };
 
   const results = [];
   for (const d of devices) {

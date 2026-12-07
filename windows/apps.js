@@ -104,7 +104,7 @@ class Apps {
   // ---- pinning ----
 
   static aumid(id) {
-    return 'org.macshare.macapp.' + crypto.createHash('sha1').update(id).digest('hex').slice(0, 10);
+    return 'com.seam.macapp.' + crypto.createHash('sha1').update(id).digest('hex').slice(0, 10);
   }
 
   // How this copy of TwinDesk opens one Mac app: "TwinDesk.exe --mac-app=<id>".

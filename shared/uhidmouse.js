@@ -92,9 +92,9 @@ class UhidMouse {
       this._send(sx, sy, 0, 0);
       const frac = Math.max(0, Math.min(1, Number(off) || 0.5));
       const along = (side === 'left' || side === 'right') ? (d && d.h ? d.h : 0) : (d && d.w ? d.w : 0);
-      const target = Math.round(frac * along * 0.65);
+      const target = Math.round(frac * along * 1.05);
       if (target > 0) {
-        const chunks = Math.min(32, Math.max(1, Math.ceil(target / 24)));
+        const chunks = Math.min(48, Math.max(1, Math.ceil(target / 20)));
         const step = Math.round(target / chunks);
         const isVert = side === 'left' || side === 'right';
         for (let i = 0; i < chunks; i++) this._send(isVert ? 0 : step, isVert ? step : 0, 0, 0);

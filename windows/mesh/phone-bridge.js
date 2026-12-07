@@ -827,11 +827,12 @@ class PhoneBridge extends EventEmitter {
     const rawDy = Number(m.dy) || 0;
     const um = this._uhidMouse();
     const speed = cfg.speed || 1;
-    // With Native Android UHID mouse, Android applies its own ~1.0-1.5x pointer gain to raw HID
-    // deltas (NOT dpi/160). Track k.x/k.y at 0.85x of the sent HID delta so Samsung's real cursor
-    // always reaches 100% of every edge before Seam hands control back to the laptop.
-    const dx = um ? rawDx * speed * 0.85 : rawDx * Math.max(1, Math.min(3.5, (d.dpi || 420) / 160)) * speed;
-    const dy = um ? rawDy * speed * 0.85 : rawDy * Math.max(1, Math.min(3.5, (d.dpi || 420) / 160)) * speed;
+    // With Native Android UHID mouse, Samsung/Android's slow-move HID gain is ~0.65-0.75 px/count.
+    // Send 1.35x to the UHID mouse (snappy feel matching Windows) while tracking k.x/k.y at 0.75x
+    // (ratio ~0.55), so Samsung's real cursor ALWAYS reaches 100% of the return edge from the far
+    // side before Seam hands control back to the laptop.
+    const dx = um ? rawDx * speed * 0.75 : rawDx * Math.max(1, Math.min(3.5, (d.dpi || 420) / 160)) * speed;
+    const dy = um ? rawDy * speed * 0.75 : rawDy * Math.max(1, Math.min(3.5, (d.dpi || 420) / 160)) * speed;
     // Back over the edge toward this PC (after a little push, the resistance).
     const back = { left: [dx, k.x <= 0, -1], right: [dx, k.x >= d.w - 1, 1], top: [dy, k.y <= 0, -1], bottom: [dy, k.y >= d.h - 1, 1] }[k.side];
     if (back && back[1] && Math.sign(back[0]) === back[2]) {
@@ -843,7 +844,7 @@ class PhoneBridge extends EventEmitter {
     k.x = Math.max(0, Math.min(d.w - 1, k.x + dx));
     k.y = Math.max(0, Math.min(d.h - 1, k.y + dy));
     if (um) {
-      um.move(rawDx * speed, rawDy * speed);
+      um.move(rawDx * speed * 1.35, rawDy * speed * 1.35);
       return;
     }
     this._hover();

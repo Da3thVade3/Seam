@@ -17,7 +17,7 @@ const T_ASK = 'agent.ask';
 const T_REPLY = 'agent.reply';
 
 const APPROVE_MODES = ['off', 'elevated', 'commands', 'all'];
-const APPROVAL_TIMEOUT_MS = 24000;
+const APPROVAL_TIMEOUT_MS = 55000;
 const DONE_CLEAR_MS = 8000;
 
 function trim(s, n = 140) {
@@ -51,14 +51,38 @@ function summarizeTool(toolCall) {
   return { tool: name, summary: name.replace(/_/g, ' '), detail: '' };
 }
 
-function needsApproval(toolCall, mode) {
+function normPath(p) {
+  return String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+}
+
+function isOutsideWorkspace(filePath, payload) {
+  if (!filePath || !payload || typeof payload !== 'object') return false;
+  const target = normPath(filePath);
+  if (!target) return false;
+  const roots = [];
+  if (Array.isArray(payload.workspacePaths)) {
+    for (const w of payload.workspacePaths) if (w) roots.push(normPath(w));
+  }
+  if (payload.artifactDirectoryPath) roots.push(normPath(payload.artifactDirectoryPath));
+  if (!roots.length) return false;
+  return !roots.some((r) => target === r || target.startsWith(r + '\\'));
+}
+
+function needsApproval(toolCall, mode, payload) {
   if (!toolCall || mode === 'off') return false;
   const name = String(toolCall.name || '');
   const args = (toolCall.args && typeof toolCall.args === 'object') ? toolCall.args : {};
-  if (name === 'update_steps' || name === 'update_focus' || name === 'read_file' || name === 'search_web') return false;
+  if (name === 'update_steps' || name === 'update_focus' || name === 'search_web') return false;
+  if (name === 'read_file') return isOutsideWorkspace(args.Path, payload);
   if (mode === 'all') return name === 'run_command' || name === 'write_file' || name === 'edit_file';
-  if (mode === 'commands') return name === 'run_command';
-  // Default 'elevated': commands asking for BypassSandbox (network/admin/outside sandbox) or destructive ops.
+  if (mode === 'commands') {
+    if (name === 'run_command') return true;
+    if ((name === 'write_file' || name === 'edit_file') && isOutsideWorkspace(args.Path, payload)) return true;
+    return false;
+  }
+  // Default 'elevated': commands asking for BypassSandbox (network/admin/outside sandbox),
+  // destructive ops, or file edits/writes outside the active workspace.
+  if ((name === 'write_file' || name === 'edit_file') && isOutsideWorkspace(args.Path, payload)) return true;
   if (name === 'run_command') {
     if (args.BypassSandbox === true) return true;
     const cmd = String(args.CommandLine || '');
@@ -78,6 +102,7 @@ class AgentBridge {
     this.progWin = null;
     this.clearTimer = null;
     this.pendingWait = null; // { id, resolve, timer }
+    this.approveQueue = []; // FIFO queue so parallel tool calls never supersede each other
     this.state = this._empty();
   }
 
@@ -128,6 +153,10 @@ class AgentBridge {
 
   stop() {
     clearTimeout(this.clearTimer);
+    while (this.approveQueue.length) {
+      const q = this.approveQueue.shift();
+      q.resolve({ decision: 'ask', reason: 'Seam stopped' });
+    }
     this._resolvePending('ask', 'Seam stopped');
     this._clearTaskbar();
     if (this.server) {
@@ -297,30 +326,40 @@ class AgentBridge {
     this.handleEvent({ ...payload, hookEventName: 'PreToolUse' });
     const tc = payload && payload.toolCall;
     const mode = this.approveMode();
-    if (!needsApproval(tc, mode) || !this.hasPhone || !this.hasPhone()) {
+    if (!needsApproval(tc, mode, payload) || !this.hasPhone || !this.hasPhone()) {
       return Promise.resolve({});
     }
-    this._resolvePending('ask', 'Superseded');
     const info = summarizeTool(tc);
+    return new Promise((resolve) => {
+      this.approveQueue.push({ info, resolve });
+      if (!this.pendingWait) this._nextApprove();
+    });
+  }
+
+  _nextApprove() {
+    if (this.pendingWait || !this.approveQueue.length) return;
+    const item = this.approveQueue.shift();
     const id = crypto.randomBytes(8).toString('hex');
     const pending = {
       id,
-      tool: info.tool,
-      summary: info.summary,
-      detail: info.detail,
+      tool: item.info.tool,
+      summary: item.info.summary,
+      detail: item.info.detail,
       expiresAt: Date.now() + APPROVAL_TIMEOUT_MS,
     };
     this.state.active = true;
     this.state.status = 'waiting';
-    this.state.focus = 'Approval needed: ' + info.summary;
+    this.state.focus = 'Approval needed: ' + item.info.summary;
     this.state.pending = pending;
     this.state.updatedAt = Date.now();
+    console.log(`[agent-bridge] ask ${id}: ${item.info.summary}`);
     this._push(true);
 
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => this._resolvePending('ask', 'Timed out waiting for phone'), APPROVAL_TIMEOUT_MS);
-      this.pendingWait = { id, resolve, timer };
-    });
+    const timer = setTimeout(() => {
+      console.log(`[agent-bridge] ask ${id}: timed out after ${APPROVAL_TIMEOUT_MS}ms`);
+      this._resolvePending('ask', 'Timed out waiting for phone');
+    }, APPROVAL_TIMEOUT_MS);
+    this.pendingWait = { id, resolve: item.resolve, timer };
   }
 
   _resolvePending(decision, reason = '') {
@@ -328,6 +367,7 @@ class AgentBridge {
     if (!w) return;
     this.pendingWait = null;
     clearTimeout(w.timer);
+    console.log(`[agent-bridge] reply ${w.id}: ${decision}${reason ? ' (' + reason + ')' : ''}`);
     this.state.pending = null;
     if (this.state.status === 'waiting') {
       this.state.status = 'working';
@@ -338,6 +378,7 @@ class AgentBridge {
     const out = { decision };
     if (reason) out.reason = reason;
     w.resolve(out);
+    if (this.approveQueue.length) this._nextApprove();
   }
 
   _push(isAsk = false) {

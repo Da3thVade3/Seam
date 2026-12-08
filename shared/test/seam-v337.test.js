@@ -122,16 +122,22 @@ test('v3.3.7 AgentBridge /approve waits for explicit phone Approve or Deny', asy
     onChange: () => {},
   });
   try {
-    // Non-elevated read_file never prompts
-    assert.equal(needsApproval({ name: 'read_file', args: { Path: 'a.js' } }, 'elevated'), false);
+    // In-workspace read_file never prompts; out-of-workspace read_file DOES prompt!
+    const wsPayload = { workspacePaths: ['C:\\work\\proj'], artifactDirectoryPath: 'C:\\art' };
+    assert.equal(needsApproval({ name: 'read_file', args: { Path: 'C:\\work\\proj\\a.js' } }, 'elevated', wsPayload), false);
+    assert.equal(needsApproval({ name: 'read_file', args: { Path: 'C:\\Users\\Manan\\AppData\\Roaming\\Seam\\settings.json' } }, 'elevated', wsPayload), true);
     // BypassSandbox run_command prompts in elevated mode
     assert.equal(needsApproval({ name: 'run_command', args: { CommandLine: 'git push', BypassSandbox: true } }, 'elevated'), true);
     assert.equal(summarizeTool({ name: 'run_command', args: { CommandLine: 'git push', toolSummary: 'Push branch' } }).summary, 'Push branch');
 
-    // Fire /approve and answer from phone with allow
+    // Concurrent /approve calls queue cleanly (FIFO) without superseding each other back to 'ask'
     const pAllow = invokeHttp(bridge, '/approve', bridge.token, {
       hookEventName: 'PreToolUse',
       toolCall: { name: 'run_command', args: { CommandLine: 'git push origin main', BypassSandbox: true, toolSummary: 'Push Seam' } },
+    });
+    const pDeny = invokeHttp(bridge, '/approve', bridge.token, {
+      hookEventName: 'PreToolUse',
+      toolCall: { name: 'run_command', args: { CommandLine: 'rm -rf build', BypassSandbox: true } },
     });
     const askMsg = sent.find((m) => m.t === 'agent.ask');
     assert.ok(askMsg && askMsg.id);
@@ -141,13 +147,9 @@ test('v3.3.7 AgentBridge /approve waits for explicit phone Approve or Deny', asy
     assert.equal(resAllow.json.decision, 'allow');
     assert.match(resAllow.json.reason, /Manan's S24/);
 
-    // Fire /approve and answer from tablet with deny
-    const pDeny = invokeHttp(bridge, '/approve', bridge.token, {
-      hookEventName: 'PreToolUse',
-      toolCall: { name: 'run_command', args: { CommandLine: 'rm -rf build', BypassSandbox: true } },
-    });
+    // Second queued approval should now be active
     const askMsg2 = [...sent].reverse().find((m) => m.t === 'agent.ask');
-    assert.ok(askMsg2 && askMsg2.id);
+    assert.ok(askMsg2 && askMsg2.id && askMsg2.id !== askMsg.id);
     assert.equal(bridge.onReply({ id: askMsg2.id, decision: 'deny' }, "Manan's Tab S6 Lite"), true);
     const resDeny = await pDeny;
     assert.equal(resDeny.status, 200);

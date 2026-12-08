@@ -36,9 +36,9 @@ process.stdin.on('end', () => {
 
   const ev = String(payload.hookEventName || '');
   const tcName = payload.toolCall && payload.toolCall.name;
-  const isApprove = ev === 'PreToolUse' && tcName && tcName !== 'update_steps' && tcName !== 'update_focus' && tcName !== 'read_file' && tcName !== 'search_web';
+  const isApprove = ev === 'PreToolUse' && tcName && tcName !== 'update_steps' && tcName !== 'update_focus' && tcName !== 'search_web';
   const endpoint = isApprove ? '/approve' : '/event';
-  const timeoutMs = isApprove ? 27000 : 2000;
+  const timeoutMs = isApprove ? 58000 : 2000;
   const body = Buffer.from(JSON.stringify(payload), 'utf8');
 
   const req = http.request({

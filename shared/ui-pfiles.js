@@ -76,11 +76,13 @@
       let renaming = ''; // full relative path being renamed
       let refs = 0;
 
-      // Thumbnail & drag-out staging caches (keyed by relative storage path)
+      // Thumbnail & drag-out/clipboard caches (keyed by relative storage path)
       const thumbs = new Map(); // path -> data URL ('' = requested)
-      const staged = new Set(); // paths ready on local disk for instant synchronous startDrag
-      const staging = new Set(); // paths currently being fetched from phone
-      const pendingOpen = new Set(); // paths user double-clicked while staging
+      const staged = new Set(); // paths ready for instant synchronous drag or Ctrl+C copy
+      const staging = new Set(); // paths currently being buffered from phone
+      const pendingOpen = new Set(); // paths user double-clicked while buffering
+      const pendingCopy = new Set(); // paths user clicked Copy / Ctrl+C on while buffering
+      const isMounted = () => !!(UI.state && UI.state.mount && UI.state.mount.mounted);
 
       // 1. Category pill bar (Solid Explorer-style)
       const catBtns = new Map();
@@ -126,7 +128,8 @@
 
       // 4. Selection bar
       const selText = el('span', { class: 'hint' });
-      const saveBtn = UI.button(tr('Save'), () => save([...chosen]), 'small primary');
+      const copySelBtn = UI.button(tr('Copy'), () => copyPaths([...chosen]), 'small primary');
+      const saveBtn = UI.button(tr('Save'), () => save([...chosen]), 'small');
       const renameBtn = UI.button(tr('Rename'), () => { renaming = [...chosen][0]; paint(); }, 'small');
       const deleteBtn = UI.button(tr('Delete'), () => {
         if (!confirmDelete) { confirmDelete = true; return paint(); }
@@ -138,7 +141,7 @@
       const allBtn = UI.button(tr('All'), () => chooseAll(), 'small');
       const clearBtn = UI.button(tr('Done'), () => { chosen.clear(); confirmDelete = false; paint(); }, 'small');
       const folderRow = UI.saveFolderRow();
-      const selBar = el('div', { class: 'hub-media-bar hub-fs-sel', hidden: true }, [selText, el('span', { class: 'hub-grow' }), saveBtn, renameBtn, deleteBtn, allBtn, clearBtn]);
+      const selBar = el('div', { class: 'hub-media-bar hub-fs-sel', hidden: true }, [selText, el('span', { class: 'hub-grow' }), copySelBtn, saveBtn, renameBtn, deleteBtn, allBtn, clearBtn]);
 
       // 5. New folder row
       const newName = el('input', { class: 'hub-input hub-grow', type: 'text', attrs: { 'aria-label': tr('Folder name'), maxlength: '255' } });
@@ -265,21 +268,46 @@
 
       function requestStage(it) {
         const p = pathOf(it);
-        if (!canDragOut || !p || it.dir || staged.has(p) || staging.has(p) || UI.onBle(UI.state)) return;
-        if ((it.size || 0) > 10 * 1024 * 1024) return; // >10 MB uses fastfile Save
+        if (!canDragOut || !p || it.dir || isMounted() || staged.has(p) || staging.has(p) || UI.onBle(UI.state)) return;
+        if ((it.size || 0) > 10 * 1024 * 1024) return;
         staging.add(p);
         UI.hubAsk({ t: 'fs.stage', path: p });
+      }
+
+      async function copyPaths(paths) {
+        const fileItems = paths.map((p) => items.find((x) => pathOf(x) === p)).filter((x) => x && !x.dir);
+        if (!fileItems.length) return;
+        const ready = [];
+        for (const it of fileItems) {
+          const p = pathOf(it);
+          if (isMounted() || staged.has(p)) {
+            ready.push(p);
+          } else if ((it.size || 0) <= 10 * 1024 * 1024) {
+            pendingCopy.add(p);
+            requestStage(it);
+          } else {
+            status.textContent = tr('{file} is over 10 MB — turn on Mount to drag or paste large files with zero download.', { file: it.name });
+          }
+        }
+        if (ready.length) {
+          const ok = await api.hub({ do: 'copyFile', paths: ready });
+          status.textContent = ok
+            ? tr(ready.length === 1 ? 'Copied {file} — press Ctrl+V in Gmail, email, chat, or Desktop' : 'Copied {count} files — press Ctrl+V in any app', { file: ready[0].split('/').pop(), count: ready.length })
+            : tr('Couldn’t copy to clipboard');
+        } else if (pendingCopy.size) {
+          status.textContent = tr('Copying {file} to clipboard…', { file: fileItems[0].name });
+        }
       }
 
       function openFile(it) {
         const p = pathOf(it);
         if (!p || it.dir) return;
-        if (staged.has(p)) {
+        if (isMounted() || staged.has(p)) {
           api.hub({ do: 'openStaged', path: p });
           return;
         }
         if ((it.size || 0) > 10 * 1024 * 1024) {
-          save([p]);
+          status.textContent = tr('{file} is over 10 MB — turn on Mount to open/drag large files directly, or click Save.', { file: it.name });
           return;
         }
         pendingOpen.add(p);
@@ -292,29 +320,25 @@
         const p = pathOf(it);
         node.draggable = true;
         node.dataset.path = p;
-        if (staged.has(p)) node.classList.add('staged');
-        let hoverTimer = 0;
+        if (isMounted() || staged.has(p)) node.classList.add('staged');
         node.addEventListener('mouseenter', () => {
-          if (staged.has(p)) return;
-          hoverTimer = setTimeout(() => requestStage(it), 180);
+          if (!isMounted() && !staged.has(p)) requestStage(it);
         });
-        node.addEventListener('mouseleave', () => clearTimeout(hoverTimer));
         node.addEventListener('pointerdown', (e) => {
-          if (e.button === 0) requestStage(it);
+          if (e.button === 0 && !isMounted() && !staged.has(p)) requestStage(it);
         });
         node.addEventListener('dragstart', (e) => {
           e.preventDefault();
-          if (staged.has(p)) {
+          if (isMounted() || staged.has(p)) {
             api.dragFile({ path: p, name: it.name, thumb: thumbs.get(p) || '' });
             return;
           }
           if ((it.size || 0) > 10 * 1024 * 1024) {
-            save([p]);
-            status.textContent = tr('{file} is over 10 MB — saving to {folder} at full speed…', { file: it.name, folder: UI.receivedName(UI.state) });
+            status.textContent = tr('{file} is over 10 MB — turn on Mount in Photos & Files to drag large files with zero download.', { file: it.name });
             return;
           }
           requestStage(it);
-          status.textContent = tr('Preparing {file} for drag — drag again in a moment!', { file: it.name });
+          status.textContent = tr('Ready in a split second — drag {file} again (nothing is saved to Downloads).', { file: it.name });
         });
       }
 
@@ -344,10 +368,15 @@
       }
 
       document.addEventListener('keydown', (e) => {
-        if (page.hidden || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'a' || e.target.closest('input,textarea,[contenteditable]')) return;
-        if (!items.length) return;
-        e.preventDefault();
-        chooseAll();
+        if (page.hidden || !(e.ctrlKey || e.metaKey) || e.target.closest('input,textarea,[contenteditable]')) return;
+        const k = e.key.toLowerCase();
+        if (k === 'a' && items.length) {
+          e.preventDefault();
+          chooseAll();
+        } else if (k === 'c' && chosen.size) {
+          e.preventDefault();
+          copyPaths([...chosen]);
+        }
       });
 
       function requestVisibleThumbs(vis) {
@@ -438,7 +467,9 @@
             input.setSelectionRange(0, it.dir ? it.name.length : it.name.replace(/\.[^.]*$/, '').length || it.name.length);
           });
         } else {
-          r = UI.row(it.name, hint.filter(Boolean).join(' · '), it.dir ? [el('span', { class: 'chev', text: '›' })] : [UI.button(tr('Save'), () => save([p]), 'small')], {
+          const copyBtn = UI.button(tr('Copy'), (e) => { if (e) e.stopPropagation(); copyPaths([p]); }, 'small');
+          copyBtn.title = tr('Copy file to clipboard — press Ctrl+V to paste into Gmail, chat, or Desktop');
+          r = UI.row(it.name, hint.filter(Boolean).join(' · '), it.dir ? [el('span', { class: 'chev', text: '›' })] : [copyBtn], {
             literal: true,
             onClick: (e) => (it.dir ? openFolder(p) : choose(p, !chosen.has(p), !!(e && e.shiftKey))),
           });
@@ -502,7 +533,7 @@
       const fmtSpace = (m) => {
         if (!m || !m.total) return '';
         const gb = (n) => `${(n / 1e9).toFixed(n >= 1e11 ? 0 : 1)} GB`;
-        return tr('{free} free of {total} · Drag any file straight onto your desktop', { free: gb(m.free || 0), total: gb(m.total) });
+        return tr('{free} free of {total} · Drag onto any app or click Copy (Ctrl+C) to paste into emails/chats — nothing saved to Downloads', { free: gb(m.free || 0), total: gb(m.total) });
       };
 
       UI.hubOn('fs.cat', (m) => {
@@ -560,8 +591,14 @@
           const node = contentBox.querySelector(`[data-path="${CSS.escape(m.path)}"]`);
           if (node) node.classList.add('staged');
           if (pendingOpen.delete(m.path)) api.hub({ do: 'openStaged', path: m.path });
+          if (pendingCopy.delete(m.path)) {
+            api.hub({ do: 'copyFile', paths: [m.path] }).then((ok) => {
+              if (ok) status.textContent = tr('Copied {file} — press Ctrl+V in Gmail, email, chat, or Desktop', { file: m.name || m.path.split('/').pop() });
+            });
+          }
         } else {
           pendingOpen.delete(m.path);
+          pendingCopy.delete(m.path);
           if (m.error) status.textContent = tr(m.error);
         }
       });
@@ -612,6 +649,7 @@
         staged.clear();
         staging.clear();
         pendingOpen.clear();
+        pendingCopy.clear();
         loaded = false;
         paint();
         if (!page.hidden && UI.hubReady(UI.state, 'files') && !UI.onBle(UI.state)) {

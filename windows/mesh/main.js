@@ -1133,6 +1133,8 @@ function loadHub() {
     audioStore: Store.STORE,
     btSettings: () => shell.openExternal('ms-settings:bluetooth').catch(() => {}), // pairing the phone for the calls' sound
     shareSheet: (paths, title) => helper && helper.send('share', { paths, title }), // Photos › Share: Windows' Share (Share.cs)
+    copyFiles: (paths) => helper && helper.request('clipFiles', { paths }), // Phone Files › Copy (Ctrl+C -> Ctrl+V into Gmail/apps)
+    mountRoot: () => (phoneDrive && phoneDrive.mountPath) || '', // Phone Files › zero-copy direct drag/copy when mounted in Explorer
     send: (paths, batch) => !!(fileDrop && fileDrop.sendBatch(paths, 'send', batch)), // Files: into a folder on the phone
     choose: () => require('electron').dialog.showOpenDialog(mainWin && !mainWin.isDestroyed() ? mainWin : undefined, { properties: ['openFile', 'multiSelections'] }) // files only: with folders too it picks only folders here
       .then((r) => (r.canceled ? [] : r.filePaths)),

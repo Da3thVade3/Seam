@@ -98,10 +98,44 @@ test('Unified Phone Files UI has all 6 Solid Explorer categories, dragFile, and 
   assert.ok(fsKt.includes('fun stage(m: JSONObject)'));
 });
 
-test('Version bumped to 3.4.1 across Windows, Android, and Android TV', () => {
+test('PhoneHub copyFile puts staged or mounted files on Windows clipboard with zero Downloads clutter', async () => {
+  const os = require('os');
+  const tmpMount = fs.mkdtempSync(path.join(os.tmpdir(), 'seam-mount-'));
+  const dlDir = path.join(tmpMount, 'Download');
+  fs.mkdirSync(dlDir, { recursive: true });
+  const directFile = path.join(dlDir, 'slides.pdf');
+  fs.writeFileSync(directFile, 'mounted-zero-copy');
+
+  const clipped = [];
+  const server = new EventEmitter();
+  server.current = { os: 'android', deviceId: 's24-mount', name: 'Galaxy S24' };
+  server.sendToClient = () => { throw new Error('must not ask phone when mounted!'); };
+
+  const settings = { hub: { calls: false, messages: false, media: false, files: true } };
+  const hub = new PhoneHub({
+    server,
+    getSettings: () => settings,
+    save: () => {},
+    copyFiles: async (paths) => { clipped.push(...paths); },
+    mountRoot: () => tmpMount,
+  });
+
+  const ok = await hub.copyFile(['Download/slides.pdf']);
+  assert.equal(ok, true);
+  assert.deepEqual(clipped, [directFile]);
+
+  const pfiles = fs.readFileSync(path.join(ROOT, 'shared', 'ui-pfiles.js'), 'utf8');
+  assert.ok(pfiles.includes("do: 'copyFile'"), 'ui-pfiles should wire Copy to Windows clipboard');
+  assert.ok(pfiles.includes("k === 'c'"), 'ui-pfiles should wire Ctrl+C shortcut');
+  assert.ok(!pfiles.includes('saving to {folder} at full speed'), 'dragstart must never auto-download to Downloads');
+
+  fs.rmSync(tmpMount, { recursive: true, force: true });
+});
+
+test('Version bumped to 3.4.1.1 on Windows and 3.4.1 on Android', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'windows', 'package.json'), 'utf8'));
   assert.equal(pkg.version, '3.4.1');
-  assert.equal(pkg.displayVersion, '3.4.1');
+  assert.equal(pkg.displayVersion, '3.4.1.1');
   const ag = fs.readFileSync(path.join(ROOT, 'android', 'app', 'build.gradle.kts'), 'utf8');
   assert.ok(ag.includes('versionCode = 30401'));
   assert.ok(ag.includes('versionName = "3.4.1"'));

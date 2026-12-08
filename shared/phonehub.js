@@ -67,11 +67,11 @@ const PAIR_POLL_MS = 3000;
 class PhoneHub extends EventEmitter {
   // audioLimit: what this computer can't do with the calls' sound, said under its switch (Windows).
   // audioStore: the Microsoft Store's build, which has no calls' sound (Calls says so instead).
-  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet, tether, phoneNet, backup }) {
+  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet, tether, phoneNet, backup, copyFiles, mountRoot }) {
     super();
     this.backupOpts = backup && backup.file ? backup : null;
     this.backup = null; // Photo backup (shared/photo-backup.js), loaded only when needed
-    Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
+    Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null, copyFiles: copyFiles || null, mountRoot: mountRoot || null });
     this.pairTimer = null; // looking for the phone's pairing (watchPair)
     this.share = null;
     if (share) {
@@ -265,6 +265,8 @@ class PhoneHub extends EventEmitter {
         return this.openImage(r.data, r.name, r.with === true);
       case 'openStaged':
         return this.openStaged(r.path, r.with === true);
+      case 'copyFile':
+        return this.copyFile(r.paths || (r.path ? [r.path] : []));
       case 'backup': { // Photos › settings › Photo backup: {a: 'load'} when they open, then photo-backup.js's act
         const b = this.loadBackup(true);
         if (!b) return;
@@ -328,15 +330,30 @@ class PhoneHub extends EventEmitter {
     }
   }
 
-  // Phone Files: drag any staged phone file (photo, video, PDF, DOCX, APK, audio, etc.)
-  // directly onto Windows Desktop, File Explorer, Chrome, Discord, or any app via Electron startDrag.
-  dragFile(webContents, relPath, name, thumbData) {
+  // Resolve a phone file to a local Windows path:
+  // 1) If the phone is mounted as a drive (e.g. Z:), return Z:\<relPath> directly (0 bytes copied, no size limit!)
+  // 2) Otherwise return the silently staged temp file in %TEMP%\Seam Drag (never touches Downloads).
+  resolveLocalFile(relPath) {
     const p = phonePath(relPath);
-    if (!webContents || !p) return false;
-    const key = this.stageKey(p);
-    const entry = this.staged.get(key);
+    if (!p) return null;
     const fs = require('fs');
-    if (!entry || !entry.file || !fs.existsSync(entry.file)) return false;
+    const path = require('path');
+    const root = typeof this.mountRoot === 'function' ? this.mountRoot() : '';
+    if (root) {
+      const direct = path.join(root + (root.endsWith(':') ? '\\' : ''), ...p.split('/'));
+      try {
+        if (fs.existsSync(direct)) return { file: direct, name: path.basename(p), icon: null, mounted: true };
+      } catch (_) { /* WebDAV timeout or unmounted */ }
+    }
+    const entry = this.staged.get(this.stageKey(p));
+    if (entry && entry.file && fs.existsSync(entry.file)) return entry;
+    return null;
+  }
+
+  // Phone Files: drag any phone file directly onto Desktop, Gmail, Outlook, Chrome, Discord, or any app.
+  dragFile(webContents, relPath, name, thumbData) {
+    const entry = this.resolveLocalFile(relPath);
+    if (!webContents || !entry) return false;
     let icon = thumbData ? photoImage(thumbData) : null;
     if (icon) {
       const sz = icon.getSize();
@@ -357,12 +374,23 @@ class PhoneHub extends EventEmitter {
     }
   }
 
+  // Phone Files: put one or more phone files onto the Windows Clipboard (CF_HDROP) so Ctrl+V
+  // pastes/attaches them straight into Gmail, Outlook, WhatsApp, Discord, or Explorer without saving to Downloads.
+  async copyFile(relPaths) {
+    const list = (Array.isArray(relPaths) ? relPaths : []).map((x) => this.resolveLocalFile(x)).filter(Boolean);
+    if (!list.length || !this.copyFiles) return false;
+    try {
+      await this.copyFiles(list.map((e) => e.file));
+      return true;
+    } catch (e) {
+      console.warn('[hub] copy file:', e.message);
+      return false;
+    }
+  }
+
   openStaged(relPath, withPicker) {
-    const p = phonePath(relPath);
-    if (!p) return false;
-    const entry = this.staged.get(this.stageKey(p));
-    const fs = require('fs');
-    if (!entry || !entry.file || !fs.existsSync(entry.file)) return false;
+    const entry = this.resolveLocalFile(relPath);
+    if (!entry) return false;
     if (withPicker && process.platform === 'win32') {
       require('child_process').execFile('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', entry.file], { windowsHide: true }, () => {});
       return true;
@@ -383,7 +411,7 @@ class PhoneHub extends EventEmitter {
       fs.mkdirSync(dir, { recursive: true });
       for (const f of fs.readdirSync(dir)) {
         const fp = path.join(dir, f);
-        try { if (Date.now() - fs.statSync(fp).mtimeMs > 3600000) fs.rmSync(fp, { force: true }); } catch (_) { /* in use */ }
+        try { if (Date.now() - fs.statSync(fp).mtimeMs > 900000) fs.rmSync(fp, { force: true }); } catch (_) { /* in use */ }
       }
       const clean = (fileName(name) || path.basename(relPath) || 'File').replace(/[\\:*?"<>|]/g, '_').slice(0, 140) || 'File';
       const file = path.join(dir, clean);
@@ -480,9 +508,9 @@ class PhoneHub extends EventEmitter {
       case T.FS_STAGE: {
         const p = phonePath(m.path);
         if (!p) return;
-        const entry = this.staged.get(this.stageKey(p));
-        if (entry && entry.file && require('fs').existsSync(entry.file)) {
-          this.emit('data', { t: T.FS_STAGE, path: p, name: entry.name, ok: true, cached: true });
+        const entry = this.resolveLocalFile(p);
+        if (entry) {
+          this.emit('data', { t: T.FS_STAGE, path: p, name: entry.name, ok: true, cached: true, mounted: !!entry.mounted });
           return;
         }
         out.path = p;

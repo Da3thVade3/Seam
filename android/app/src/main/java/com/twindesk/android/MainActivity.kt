@@ -714,6 +714,148 @@ private fun NotConnected(core: Core, v: Int) {
     Note(tr("Not connected. Connect to {name} from the Connection page.", "name" to them(core)), "warn")
 }
 
+@Composable
+private fun AgentLiveCard(core: Core, v: Int) {
+    @Suppress("UNUSED_EXPRESSION") v
+    val ag = core.agent
+    val pending = ag.pending
+    if (!ag.active && pending == null && ag.status != "done" && ag.status != "error") return
+
+    val badge = when {
+        pending != null || ag.status == "waiting" -> tr("APPROVAL NEEDED")
+        ag.status == "done" -> tr("DONE")
+        ag.status == "error" -> tr("ERROR")
+        else -> tr("LIVE")
+    }
+    val badgeColor = when {
+        pending != null || ag.status == "waiting" -> pal.warn
+        ag.status == "done" -> pal.good
+        ag.status == "error" -> pal.bad
+        else -> pal.accent
+    }
+    val stepSummary = if (ag.total > 0) "${ag.done}/${ag.total}" else ""
+
+    MacCard(tr("Antigravity Live")) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    ag.title.ifEmpty { tr("Agent task") },
+                    color = pal.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                Box(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(badgeColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        if (stepSummary.isNotEmpty() && pending == null) "$badge · $stepSummary" else badge,
+                        color = badgeColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            if (ag.focus.isNotEmpty()) {
+                Text(ag.focus, color = pal.muted, fontSize = 13.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+
+            if (ag.active || ag.status == "done" || pending != null) {
+                if (ag.progress >= 0) {
+                    LinearProgressIndicator(
+                        progress = { (ag.progress / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                        color = badgeColor,
+                        trackColor = pal.trackOff,
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                        color = badgeColor,
+                        trackColor = pal.trackOff,
+                    )
+                }
+            }
+
+            if (ag.steps.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (st in ag.steps) {
+                        val icon = when (st.status) {
+                            "done" -> "✓"
+                            "in_progress" -> "●"
+                            "failed" -> "✕"
+                            else -> "○"
+                        }
+                        val col = when (st.status) {
+                            "done" -> pal.good
+                            "in_progress" -> pal.accent
+                            "failed" -> pal.bad
+                            else -> pal.muted
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(icon, color = col, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                st.title,
+                                color = if (st.status == "done") pal.muted else pal.text,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (pending != null) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFF9F0A).copy(alpha = 0.12f))
+                        .border(1.dp, Color(0xFFFF9F0A).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(pending.summary, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    if (pending.detail.isNotEmpty()) {
+                        Text(pending.detail, color = pal.muted, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { ag.reply(pending.id, "allow") },
+                            colors = ButtonDefaults.buttonColors(containerColor = pal.good, contentColor = Color.White),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f).height(40.dp),
+                        ) {
+                            Text(tr("Approve"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                        Button(
+                            onClick = { ag.reply(pending.id, "deny") },
+                            colors = ButtonDefaults.buttonColors(containerColor = pal.bad, contentColor = Color.White),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f).height(40.dp),
+                        ) {
+                            Text(tr("Deny"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { ag.reply(pending.id, "ask") }) {
+                            Text(tr("Ask on PC"), color = pal.muted, fontSize = 12.5.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---- Seam Control Center (Home) ----
 
 @Composable
@@ -730,6 +872,9 @@ private fun HomePage(core: Core, v: Int, goTab: (Tab) -> Unit) {
     val clipOn = host != null && (core.sync.get("clipboard", "in") || core.sync.get("clipboard", "out"))
 
     PageHead(tr("Control Center"), tr("Connected devices and 1-tap controls."))
+
+    // Live Antigravity task progress & remote Approve / Deny card (shown whenever an agent task is running or waiting)
+    AgentLiveCard(core, v)
 
     // Connected devices & pairing
     MacCard(tr("Connected devices")) {

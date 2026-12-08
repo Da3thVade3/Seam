@@ -104,6 +104,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val pcMedia = PcMedia(this) // what plays on the computer: the Media page and a media notification here
     val debugLog = DebugLog(this) // this app's own log, kept in files, for the computers' Debug (shared/phone-debug.js)
     val taskAlerts = TaskAlerts(this) // terminal task alerts from the computer (TaskAlerts.kt, docs/local-api.md)
+    val agent = AgentLive(this) // live Antigravity task progress & remote Approve / Deny prompts (AgentLive.kt)
     // Connect with Android: another phone, on a session of its own beside the computer's (Peer.kt).
     // Not a Feature: the computer's messages never reach it, nor its the computer.
     val peer = Peer(this)
@@ -111,7 +112,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog, agent)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -157,7 +158,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         // something happens, and a message makes the link active at once.
         link.keepPinging = performance
         link.busyHere = {
-            screen.viewing || adb.viewed || remote.active || files.moving || mirror.wanted || sound.wanted || SoundService.running != null ||
+            screen.viewing || adb.viewed || remote.active || files.moving || mirror.wanted || sound.wanted || SoundService.running != null || agent.active || agent.pending != null ||
                 MainActivity.shown
         }
         // The screen came on or the phone was unlocked: look at the session now (a dead one is found

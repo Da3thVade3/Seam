@@ -227,6 +227,7 @@ let net = null; // Wi-Fi for a session through Bluetooth (netlink.js)
 let wifi = null; // this PC's Wi-Fi for it: hosting, joining (wifi.js)
 let hostServer = null; // server.js, once the certificate exists
 let proximityLock = null;
+let agentBridge = null; // shared/agent-bridge.js: live Antigravity progress & phone approvals
 // (the screen and apps of a phone in windows here: phoneview.js, per phone, phone.views for the active one)
 let lastMode = 'home';
 let fw = { checking: true, ok: null, message: 'Checking…' }; // firewall self-check
@@ -724,7 +725,7 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
-  const ipc = setupIpc({ showFileShelf, batteryAlerts, virtualDisplayId, iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone'))); }, dbg: () => dbg, loadDrive,
+  const ipc = setupIpc({ showFileShelf, batteryAlerts, virtualDisplayId, agentBridge: () => agentBridge, iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone'))); }, dbg: () => dbg, loadDrive,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, ownSound: () => ownSound, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
@@ -790,6 +791,30 @@ function start() {
     });
   }
   nativeTheme.on('updated', () => { checkTaskbar(); pushState(); });
+  agentBridge = new (require('../../shared/agent-bridge.js').AgentBridge)({
+    dir: app.getPath('userData'),
+    settings,
+    broadcast: (m) => { for (const id of hub.bus.connectedIds()) hub.bus.send(id, m); },
+    hasPhone: () => hub.bus.connectedIds().some((id) => { const x = hub.sessions.get(id); return !!(x && P.isPhoneOs(x.peerOs)); }),
+    getMainWin: () => mainWin,
+    createProgressWin: () => {
+      const w = new BrowserWindow({
+        width: 1, height: 1, x: -32000, y: -32000, show: false, skipTaskbar: false, frame: false,
+        title: 'Antigravity · Seam', icon: path.join(__dirname, '..', 'assets', 'icon.png'),
+      });
+      w.loadURL('about:blank');
+      w.showInactive();
+      w.minimize();
+      return w;
+    },
+    onChange: pushState,
+  });
+  agentBridge.start();
+  hub.bus.on('agent.reply', (m, from) => {
+    const x = from ? hub.sessions.get(from) : null;
+    agentBridge.onReply(m, x ? x.displayName() : 'Phone');
+  });
+  hub.bus.onPeer('welcome', (pid) => agentBridge.sendTo((m) => hub.bus.send(pid, m)));
   link.start();
 
   hub.bus.onPeer('welcome', (pid) => { // a pinned Mac app started while the Mac wasn't connected: a Mac connects
@@ -1677,6 +1702,7 @@ function buildState() {
     mesh: { selectedId: hub.selectedId, connectedIds: hub.bus.connectedIds(), autoJoin: settings.mesh.autoJoin !== false, shareLogs: settings.mesh.shareLogs !== false, collectLogs: settings.mesh.collectLogs !== false },
     debug: dbg ? dbg.view() : null, // Debug tab (shared/debug-start.js)
     localApi: localApi ? localApi.view() : null, // General › Local API
+    agent: agentBridge ? agentBridge.view() : null, // Agent Live (shared/agent-bridge.js)
     found: discovery.list(),
     discovery: { ...discovery.status },
     addresses: ownAddresses(),
@@ -1869,6 +1895,7 @@ function createMainWindow() {
     if (!quitting) {
       e.preventDefault();
       mainWin.hide();
+      if (agentBridge) agentBridge.syncTaskbar();
     }
   });
 }
@@ -1902,6 +1929,7 @@ function showMain() {
   if (displays.length && !isBoundsVisible(mainWin.getBounds(), displays)) mainWin.center();
   mainWin.show();
   mainWin.focus();
+  if (agentBridge) agentBridge.syncTaskbar();
 }
 
 function showUpdateWindow() {
@@ -2132,6 +2160,7 @@ function loadMic() {
 }
 
 app.on('before-quit', () => {
+  if (agentBridge) agentBridge.stop();
   if (fileShelf) fileShelf.shutdown();
   proximityLock?.shutdown();
   require('../syscapture').shutdown(); // a speaker mute it made, given back

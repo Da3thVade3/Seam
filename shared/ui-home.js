@@ -55,6 +55,38 @@
       const { el, api } = UI;
       const t = (...args) => I18n.t(...args);
 
+      // 0. Antigravity Live Card (agent progress, step checklist & remote approval controls)
+      const agBadge = el('span', { class: 'seam-qa-badge' });
+      const agMode = el('select', { class: 'select', attrs: { 'aria-label': t('Phone approval mode') }, style: 'max-width:210px;font-size:12px;padding:4px 8px' }, [
+        el('option', { attrs: { value: 'elevated' }, text: t('Phone approve: Elevated') }),
+        el('option', { attrs: { value: 'commands' }, text: t('Phone approve: Commands') }),
+        el('option', { attrs: { value: 'all' }, text: t('Phone approve: All edits') }),
+        el('option', { attrs: { value: 'off' }, text: t('Phone approve: Off') }),
+      ]);
+      agMode.onchange = () => api.setAgent && api.setAgent({ approveMode: agMode.value });
+      const agHead = el('div', { class: 'seam-sec-head' }, [
+        el('div', { style: 'display:flex;align-items:center;gap:8px' }, [
+          el('span', { class: 'seam-sec-title', text: t('Antigravity Live') }),
+          agBadge,
+        ]),
+        agMode,
+      ]);
+      const agFocus = el('div', { style: 'font-size:13px;font-weight:500;margin-top:6px' });
+      const agBarTrack = el('div', { style: 'height:6px;border-radius:999px;background:rgba(128,128,140,.22);overflow:hidden;margin-top:8px' });
+      const agBarFill = el('div', { style: 'height:100%;width:0%;background:var(--accent,#0a84ff);border-radius:999px;transition:width .25s ease' });
+      agBarTrack.append(agBarFill);
+      const agSteps = el('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-top:8px;font-size:12px' });
+      const agAskSummary = el('div', { style: 'font-weight:600;font-size:13px' });
+      const agAskDetail = el('div', { class: 'hint', style: 'font-family:monospace;font-size:11px;word-break:break-all;margin-top:2px' });
+      const agAskBtns = el('div', { style: 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap' });
+      const agAskBox = el('div', { style: 'margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(255,159,10,.14);border:1px solid rgba(255,159,10,.4)' }, [
+        agAskSummary,
+        agAskDetail,
+        agAskBtns,
+      ]);
+      agAskBox.hidden = true;
+      const agCard = el('div', { class: 'card seam-home-card keep-on' }, [agHead, agFocus, agBarTrack, agSteps, agAskBox]);
+
       // 1. Connected Devices Hero Card
       const devList = el('div', { class: 'seam-dev-strip' });
       const pairBtn = UI.button(t('+ Pair device'), () => go('connection'), 'small primary');
@@ -185,7 +217,7 @@
 
       const bottomGrid = el('div', { class: 'seam-home-split' }, [filesCard, phoneCard]);
 
-      body.append(devCard, ctlCard, qaSection, bottomGrid);
+      body.append(agCard, devCard, ctlCard, qaSection, bottomGrid);
 
       const paintQa = (tile, active, activeText, offText) => {
         tile.btn.classList.toggle('active', !!active);
@@ -195,7 +227,65 @@
 
       let lastDevKey = '';
       let lastCtlKey = '';
+      let lastAgKey = '';
       return (s) => {
+        // Paint Antigravity Live Card
+        const ag = s.agent;
+        if (!ag) {
+          agCard.hidden = true;
+        } else {
+          agCard.hidden = false;
+          if (ag.approveMode && agMode.value !== ag.approveMode) agMode.value = ag.approveMode;
+          const agKey = JSON.stringify({
+            active: ag.active, status: ag.status, title: ag.title, focus: ag.focus,
+            done: ag.done, total: ag.total, progress: ag.progress, steps: ag.steps,
+            pending: ag.pending ? { id: ag.pending.id, summary: ag.pending.summary, detail: ag.pending.detail } : null,
+          });
+          if (agKey !== lastAgKey) {
+            lastAgKey = agKey;
+            const live = ag.active || !!ag.pending;
+            const badgeText = ag.status === 'waiting' ? t('APPROVAL')
+              : ag.status === 'done' ? t('DONE')
+                : ag.status === 'error' ? t('ERROR')
+                  : live ? t('LIVE') : t('Ready');
+            agBadge.textContent = badgeText;
+            agBadge.classList.toggle('on', live || ag.status === 'done');
+            const pctStr = ag.total > 0 ? ` (${ag.done}/${ag.total})` : '';
+            agFocus.textContent = live || ag.status === 'done' || ag.status === 'error'
+              ? `${ag.focus || ag.title || t('Working…')}${pctStr}`
+              : t('Syncs live task progress to your phone, tablet, and Mac Island taskbar.');
+            agBarTrack.hidden = !(live || ag.status === 'done');
+            const pct = ag.progress >= 0 ? ag.progress : (live ? 35 : 0);
+            agBarFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+            agBarFill.style.background = ag.status === 'waiting' ? '#ff9f0a' : ag.status === 'done' ? '#30d158' : 'var(--accent,#0a84ff)';
+            const steps = Array.isArray(ag.steps) ? ag.steps : [];
+            agSteps.hidden = !steps.length;
+            if (steps.length) {
+              agSteps.replaceChildren(...steps.map((st) => {
+                const icon = st.status === 'done' ? '✓' : st.status === 'in_progress' ? '●' : st.status === 'failed' ? '✕' : '○';
+                const row = el('div', { style: 'display:flex;gap:6px;align-items:center;opacity:' + (st.status === 'done' ? '0.65' : '1') }, [
+                  el('span', { text: icon, style: 'width:14px;text-align:center;color:' + (st.status === 'done' ? '#30d158' : st.status === 'in_progress' ? 'var(--accent,#0a84ff)' : 'inherit') }),
+                  el('span', { text: st.title, attrs: { 'data-literal': '' } }),
+                ]);
+                return row;
+              }));
+            }
+            if (ag.pending && api.agentReply) {
+              agAskBox.hidden = false;
+              agAskSummary.textContent = ag.pending.summary || t('Approval requested');
+              agAskDetail.textContent = ag.pending.detail || '';
+              agAskDetail.hidden = !ag.pending.detail;
+              const pid = ag.pending.id;
+              agAskBtns.replaceChildren(
+                UI.button(t('Approve'), () => api.agentReply({ id: pid, decision: 'allow' }), 'small primary'),
+                UI.button(t('Deny'), () => api.agentReply({ id: pid, decision: 'deny' }), 'small'),
+                UI.button(t('Ask on PC'), () => api.agentReply({ id: pid, decision: 'ask' }), 'small'),
+              );
+            } else {
+              agAskBox.hidden = true;
+            }
+          }
+        }
         // Build device pills for Mesh (s.peers) or 1-to-1 (s.phone / s.peer)
         const devs = [];
         if (Array.isArray(s.peers) && s.peers.length) {

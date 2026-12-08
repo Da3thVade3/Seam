@@ -221,6 +221,7 @@ let net = null; // Wi-Fi for a session through Bluetooth (netlink.js)
 let wifi = null; // this PC's Wi-Fi for it: hosting, joining (wifi.js)
 let lastMode = 'home';
 let web = null; // TwinDesk Web (shared/web/webwire.js): browsers and iPhones as devices of their own
+let agentBridge = null; // shared/agent-bridge.js: live Antigravity progress & phone approvals
 let fw = { checking: true, ok: null, message: 'Checking…' }; // firewall self-check
 // Started at sign-in (tray only), or by a pinned Mac app's shortcut (that app only).
 const startHidden = process.argv.includes('--hidden') || process.argv.some((a) => a.startsWith('--mac-app=') || a.startsWith('--phone-app='));
@@ -529,6 +530,7 @@ function start() {
   web = require('./web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   const ipc = setupIpc({
+    agentBridge: () => agentBridge,
     padShare: () => padShare, // Controller sharing
     ownSound: () => ownSound, // This device's extra speakers (own-sound.js)
     showFileShelf, // File Shelf (shared/file-shelf.js)
@@ -552,6 +554,27 @@ function start() {
   systemPreferences.on('accent-color-changed', () => pushState());
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
   nativeTheme.on('updated', () => { checkTaskbar(); pushState(); });
+  agentBridge = new (require('../shared/agent-bridge.js').AgentBridge)({
+    dir: app.getPath('userData'),
+    settings,
+    broadcast: (m) => { if (link && link.current) link.send(m); },
+    hasPhone: () => !!(link && link.current && P.isPhoneOs(link.peerOs)),
+    getMainWin: () => mainWin,
+    createProgressWin: () => {
+      const w = new BrowserWindow({
+        width: 1, height: 1, x: -32000, y: -32000, show: false, skipTaskbar: false, frame: false,
+        title: 'Antigravity · Seam', icon: path.join(__dirname, 'assets', 'icon.png'),
+      });
+      w.loadURL('about:blank');
+      w.showInactive();
+      w.minimize();
+      return w;
+    },
+    onChange: pushState,
+  });
+  agentBridge.start();
+  link.on('agent.reply', (m) => agentBridge.onReply(m, peerName()));
+  link.on('welcome', () => agentBridge.sendTo((m) => link.send(m)));
   loadReZume(); // only while it's on
   afterLane().then(() => link.start());
 
@@ -1516,6 +1539,7 @@ function buildState() {
     pads: padShare ? padShare.view() : null, // Camera & Controller › Controller (shared/pad-share.js)
     drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
     unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js), on Overview
+    agent: agentBridge ? agentBridge.view() : null, // Agent Live (shared/agent-bridge.js)
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: hub ? hub.view : { ...settings.hub, connected: false },
     net: { ...(net ? net.view : {}), relay: { ...require('../shared/relay.js').clean(settings.net.relay), ...require('../shared/relay.js').view() }, ...hotspotView(), location: !!wifi && wifi.refusedLocation, ble: settings.net.ble, blePc: settings.net.blePc, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.state : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true, fallback: settings.net.fallback === true },
@@ -1686,7 +1710,7 @@ function createMainWindow(tab) {
   // Hidden-window painting can stall; a loaded page can already be shown on our background.
   win.webContents.once('did-finish-load', show);
   win.on('close', () => saveBounds());
-  win.on('closed', () => { if (mainWin === win) mainWin = null; });
+  win.on('closed', () => { if (mainWin === win) mainWin = null; if (agentBridge) agentBridge.syncTaskbar(); });
 }
 
 // A new language restarts TwinDesk: every window then loads English and that language only
@@ -1719,6 +1743,7 @@ function showMain() {
   if (displays.length && !isBoundsVisible(mainWin.getBounds(), displays)) mainWin.center();
   mainWin.show();
   mainWin.focus();
+  if (agentBridge) agentBridge.syncTaskbar();
 }
 
 function showUpdateWindow() {
@@ -1834,6 +1859,7 @@ function loadMic() {
 }
 
 app.on('before-quit', () => {
+  if (agentBridge) agentBridge.stop();
   if (fileShelf) fileShelf.shutdown();
   proximityLock?.shutdown();
   require('./syscapture').shutdown(); // a speaker mute it made, given back

@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('macshare', {
   copyText: call('copyText'),
   copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'), // Overview: the selected device's controls
+  agentReply: call('agentReply'), // Agent Live: Approve / Deny / Ask on PC
+  setAgent: call('setAgent'), // Agent Live: phone approval mode
   setOverview: call('setOverview'), // General › Overview: what it shows
   setChats: call('setChats'), // Messages: chat apps in one inbox
   history: call('history'), // Keep history (shared/histkeeper.js)

@@ -24,6 +24,8 @@ object Notify {
     const val CH_TASK = "task"
     const val CH_REZUME = "rezume.now" // what's in use on the computer: shown with the others, no sound ("rezume", silent, hid it)
     const val CH_REZUME_SENT = "rezume.sent" // … sent on purpose (Send to), rings
+    const val CH_AGENT = "agent.progress" // live Antigravity task progress (ongoing / promoted Live Update)
+    const val CH_AGENT_ASK = "agent.ask" // interactive Approve / Deny prompt for an agent action
 
     const val ID_LINK = 1
     const val ID_INVITE = 2
@@ -43,6 +45,8 @@ object Notify {
     const val ID_MEDIA_DEL = 17 // Remove on the computer's Photos page, without All files access: tap for Android's confirmation
     const val ID_PEER = 18 // Connect with Android (Peer.kt): a phone asks to connect, to pair, to see the screen
     const val ID_TETHER = 19 // Internet over USB (Tether.kt): Allow, then while it runs, Stop
+    const val ID_AGENT = 20 // Antigravity live progress notification
+    const val ID_AGENT_ASK = 21 // Antigravity Approve / Deny heads-up notification
     private const val ID_TASK_BASE = 900
     const val ID_SOUND = 12 // the sound capture: asking for Start, then its service's own
     private const val ID_FILES_BASE = 1000
@@ -72,6 +76,15 @@ object Notify {
         })
         n.createNotificationChannel(NotificationChannel(CH_UPDATES, tr("Updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = tr("A new version of Seam on GitHub")
+        })
+        n.createNotificationChannel(NotificationChannel(CH_AGENT, tr("Agent live progress"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = tr("Live task progress from Antigravity on your computer")
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        })
+        n.createNotificationChannel(NotificationChannel(CH_AGENT_ASK, tr("Agent approvals"), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = tr("Approve or deny agent actions from your phone or tablet")
         })
     }
 
@@ -595,6 +608,88 @@ object Notify {
             .setAutoCancel(true)
             .build())
     }
+
+    // Live Antigravity task progress: uses Android 16 Promoted Live Updates (ProgressStyle + status bar chip)
+    // when available, falling back cleanly to a standard ongoing progress notification.
+    fun agentProgress(ctx: Context, title: String, focus: String, done: Int, total: Int, progress: Int, waiting: Boolean) {
+        val n = nm(ctx)
+        if (n.getNotificationChannel(CH_AGENT) == null) channels(ctx)
+        val sub = when {
+            waiting -> tr("Approval needed")
+            total > 0 -> "$done / $total"
+            else -> tr("Live")
+        }
+        val b = Notification.Builder(ctx, CH_AGENT)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(focus)
+            .setSubText(sub)
+            .setContentIntent(openApp(ctx))
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setGroup("agent")
+        val styled = Build.VERSION.SDK_INT >= 36 && runCatching {
+            b.setStyle(
+                Notification.ProgressStyle()
+                    .setProgress(progress.coerceAtLeast(0))
+                    .setProgressIndeterminate(progress < 0)
+                    .setStyledByProgress(true)
+            )
+        }.isSuccess
+        if (styled) runCatching {
+            b.setRequestPromotedOngoing(true)
+            val chip = when {
+                waiting -> "Ask"
+                progress >= 0 -> "$progress%"
+                else -> "Live"
+            }
+            b.setShortCriticalText(chip)
+        } else {
+            b.setProgress(100, progress.coerceIn(0, 100), progress < 0)
+        }
+        runCatching { n.notify(ID_AGENT, b.build()) }
+    }
+
+    fun agentDone(ctx: Context, title: String, text: String) {
+        val n = nm(ctx)
+        if (n.getNotificationChannel(CH_AGENT) == null) channels(ctx)
+        val b = Notification.Builder(ctx, CH_AGENT)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSubText(tr("Done"))
+            .setContentIntent(openApp(ctx))
+            .setOnlyAlertOnce(true)
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .setTimeoutAfter(10_000L)
+            .setGroup("agent")
+        runCatching { n.notify(ID_AGENT, b.build()) }
+    }
+
+    fun cancelAgent(ctx: Context) = runCatching { nm(ctx).cancel(ID_AGENT) }.let { }
+
+    fun agentAsk(ctx: Context, id: String, summary: String, detail: String, fromName: String) {
+        val n = nm(ctx)
+        if (n.getNotificationChannel(CH_AGENT_ASK) == null) channels(ctx)
+        val body = if (detail.isNotEmpty()) "$summary\n$detail" else summary
+        val b = Notification.Builder(ctx, CH_AGENT_ASK)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setSubText("Antigravity · $fromName")
+            .setContentTitle(tr("Approve agent action?"))
+            .setContentText(summary)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentIntent(openApp(ctx))
+            .setAutoCancel(true)
+            .setTimeoutAfter(25_000L)
+            .setGroup("agent.ask")
+            .addAction(Notification.Action.Builder(null, tr("Approve"), action(ctx, ActionReceiver.AGENT_ALLOW, 2101, id)).build())
+            .addAction(Notification.Action.Builder(null, tr("Deny"), action(ctx, ActionReceiver.AGENT_DENY, 2102, id)).build())
+        runCatching { n.notify(ID_AGENT_ASK, b.build()) }
+    }
+
+    fun cancelAgentAsk(ctx: Context) = runCatching { nm(ctx).cancel(ID_AGENT_ASK) }.let { }
 
     fun viewIntent(uri: Uri, mime: String?): Intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime ?: "*/*")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

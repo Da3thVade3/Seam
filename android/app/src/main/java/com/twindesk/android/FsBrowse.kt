@@ -20,7 +20,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-class FsBrowse(private val hub: Hub, private val core: Core) {
+class FsBrowse(private val core: Core, private val hub: Hub? = null) {
     private val root: File = Environment.getExternalStorageDirectory()
     private val rootPrefix: String by lazy { root.canonicalPath.trimEnd('/') + "/" }
     private val wantThumbs = ArrayDeque<String>()
@@ -202,7 +202,8 @@ class FsBrowse(private val hub: Hub, private val core: Core) {
             if (pumping || list.isEmpty()) return
             pumping = true
         }
-        hub.run { pumpThumbs() }
+        val runThumb = { pumpThumbs() }
+        if (hub != null) hub.run(runThumb) else core.bg.execute(runThumb)
     }
 
     private fun pumpThumbs() {
@@ -219,7 +220,7 @@ class FsBrowse(private val hub: Hub, private val core: Core) {
                 pumping = false
                 if (wantThumbs.isNotEmpty() && !stopped) {
                     pumping = true
-                    hub.run { pumpThumbs() }
+                    if (hub != null) hub.run { pumpThumbs() } else core.bg.execute { pumpThumbs() }
                 }
             }
         }

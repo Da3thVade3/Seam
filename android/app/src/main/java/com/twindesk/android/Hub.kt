@@ -137,7 +137,7 @@ class Hub(core: Core) : Feature(core) {
 
     private fun media(): Media = media ?: Media(this, core).also { media = it }
 
-    private fun fs(): FsBrowse = fs ?: FsBrowse(this, core).also { fs = it }
+    private fun fs(): FsBrowse = fs ?: FsBrowse(core, this).also { fs = it }
 
     // Starts what's on (with what it needs allowed) and stops what's off. Called again when
     // permissions change: start() does nothing when already running.

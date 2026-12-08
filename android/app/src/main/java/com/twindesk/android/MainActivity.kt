@@ -719,16 +719,17 @@ private fun AgentLiveCard(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v
     val ag = core.agent
     val pending = ag.pending
-    if (!ag.active && pending == null && ag.status != "done" && ag.status != "error") return
+    val desktopAsk = ag.desktopAsk
+    if (!ag.active && pending == null && desktopAsk == null && ag.status != "done" && ag.status != "error") return
 
     val badge = when {
-        pending != null || ag.status == "waiting" -> tr("APPROVAL NEEDED")
+        pending != null || desktopAsk != null || ag.status == "waiting" -> tr("APPROVAL NEEDED")
         ag.status == "done" -> tr("DONE")
         ag.status == "error" -> tr("ERROR")
         else -> tr("LIVE")
     }
     val badgeColor = when {
-        pending != null || ag.status == "waiting" -> pal.warn
+        pending != null || desktopAsk != null || ag.status == "waiting" -> pal.warn
         ag.status == "done" -> pal.good
         ag.status == "error" -> pal.bad
         else -> pal.accent
@@ -854,6 +855,39 @@ private fun AgentLiveCard(core: Core, v: Int) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { ag.reply(pending.id, "ask") }) {
                             Text(tr("Ask on PC"), color = pal.muted, fontSize = 12.5.sp)
+                        }
+                    }
+                }
+            } else if (desktopAsk != null) {
+                val ctx = LocalContext.current
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(pal.accentSoft)
+                        .border(1.dp, pal.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(desktopAsk.summary, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    if (desktopAsk.detail.isNotEmpty()) {
+                        Text(desktopAsk.detail, color = pal.muted, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(
+                        tr("Sandbox elevation requires clicking Approve on desktop — open your laptop screen below to tap it from here."),
+                        color = pal.muted,
+                        fontSize = 11.5.sp,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { ctx.startActivity(Intent(ctx, ViewerActivity::class.java)) },
+                            colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f).height(40.dp),
+                        ) {
+                            Text(tr("Open Laptop Screen"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                        Secondary(tr("Remote")) {
+                            ctx.startActivity(Intent(ctx, RemoteActivity::class.java).putExtra("mode", "pad").putExtra("target", "pc"))
                         }
                     }
                 }

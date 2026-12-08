@@ -18,6 +18,12 @@ class AgentLive(core: Core) : Feature(core) {
         val detail: String,
         val expiresAt: Long,
     )
+    data class DesktopAsk(
+        val id: String,
+        val tool: String,
+        val summary: String,
+        val detail: String,
+    )
 
     @Volatile var active: Boolean = false; private set
     @Volatile var status: String = "idle"; private set
@@ -28,6 +34,7 @@ class AgentLive(core: Core) : Feature(core) {
     @Volatile var total: Int = 0; private set
     @Volatile var progress: Int = -1; private set
     @Volatile var pending: PendingAsk? = null; private set
+    @Volatile var desktopAsk: DesktopAsk? = null; private set
     @Volatile var authError: String = ""; private set
 
     private var lastAskNotifiedId: String = ""
@@ -68,6 +75,18 @@ class AgentLive(core: Core) : Feature(core) {
                     null
                 }
 
+                val da = m.optJSONObject("desktopAsk")
+                desktopAsk = if (da != null && da.optString("id", "").isNotEmpty()) {
+                    DesktopAsk(
+                        id = da.optString("id", ""),
+                        tool = da.optString("tool", ""),
+                        summary = da.optString("summary", "Desktop approval needed"),
+                        detail = da.optString("detail", ""),
+                    )
+                } else {
+                    null
+                }
+
                 syncNotifications()
                 core.changed()
                 return true
@@ -83,11 +102,31 @@ class AgentLive(core: Core) : Feature(core) {
                         expiresAt = m.optLong("expiresAt", 0L),
                     )
                     pending = p
+                    desktopAsk = null
                     authError = ""
                     active = true
                     status = "waiting"
                     if (m.optString("title", "").isNotEmpty()) title = m.optString("title", "")
                     focus = "Approval needed: ${p.summary}"
+                    syncNotifications(forceAsk = true)
+                    core.changed()
+                }
+                return true
+            }
+            "agent.desktop_ask" -> {
+                val id = m.optString("id", "")
+                if (id.isNotEmpty()) {
+                    val da = DesktopAsk(
+                        id = id,
+                        tool = m.optString("tool", ""),
+                        summary = m.optString("summary", "Desktop approval needed"),
+                        detail = m.optString("detail", ""),
+                    )
+                    desktopAsk = da
+                    active = true
+                    status = "waiting"
+                    if (m.optString("title", "").isNotEmpty()) title = m.optString("title", "")
+                    focus = "Desktop approval needed: ${da.summary}"
                     syncNotifications(forceAsk = true)
                     core.changed()
                 }
@@ -176,6 +215,7 @@ class AgentLive(core: Core) : Feature(core) {
         total = 0
         progress = -1
         pending = null
+        desktopAsk = null
         authError = ""
         lastAskNotifiedId = ""
         Notify.cancelAgent(core.ctx)
@@ -186,10 +226,17 @@ class AgentLive(core: Core) : Feature(core) {
     private fun syncNotifications(forceAsk: Boolean = false) {
         val hostName = core.host?.name ?: "PC"
         val p = pending
+        val da = desktopAsk
         if (p != null) {
             if (forceAsk || lastAskNotifiedId != p.id) {
                 lastAskNotifiedId = p.id
                 Notify.agentAsk(core.ctx, p.id, p.summary, p.detail, hostName)
+            }
+        } else if (da != null) {
+            val key = "desk:" + da.id
+            if (forceAsk || lastAskNotifiedId != key) {
+                lastAskNotifiedId = key
+                Notify.agentDesktopAsk(core.ctx, da.summary, da.detail, hostName)
             }
         } else {
             lastAskNotifiedId = ""
@@ -197,7 +244,7 @@ class AgentLive(core: Core) : Feature(core) {
         }
 
         when {
-            active || p != null -> {
+            active || p != null || da != null -> {
                 Notify.agentProgress(
                     ctx = core.ctx,
                     title = title.ifEmpty { "Antigravity · $hostName" },
@@ -205,7 +252,7 @@ class AgentLive(core: Core) : Feature(core) {
                     done = done,
                     total = total,
                     progress = progress,
-                    waiting = status == "waiting" || p != null,
+                    waiting = status == "waiting" || p != null || da != null,
                 )
             }
             status == "done" -> {

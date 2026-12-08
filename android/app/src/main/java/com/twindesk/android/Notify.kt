@@ -692,10 +692,38 @@ object Notify {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(openHome)
             .setAutoCancel(true)
-            .setTimeoutAfter(25_000L)
+            .setTimeoutAfter(58_000L)
             .setGroup("agent.ask")
             .addAction(Notification.Action.Builder(null, tr("Open to Approve"), openHome).build())
             .addAction(Notification.Action.Builder(null, tr("Deny"), action(ctx, ActionReceiver.AGENT_DENY, 2102, id)).build())
+        runCatching { n.notify(ID_AGENT_ASK, b.build()) }
+    }
+
+    fun agentDesktopAsk(ctx: Context, summary: String, detail: String, fromName: String) {
+        val n = nm(ctx)
+        if (n.getNotificationChannel(CH_AGENT_ASK) == null) channels(ctx)
+        val body = if (detail.isNotEmpty()) "$summary\n$detail" else summary
+        val openScreen = PendingIntent.getActivity(
+            ctx, 2103, Intent(ctx, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val openRemote = PendingIntent.getActivity(
+            ctx, 2104, Intent(ctx, RemoteActivity::class.java).putExtra("mode", "pad").putExtra("target", "pc").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val b = Notification.Builder(ctx, CH_AGENT_ASK)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setSubText("Antigravity · $fromName")
+            .setContentTitle(tr("Desktop approval needed"))
+            .setContentText(summary)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setContentIntent(openScreen)
+            .setAutoCancel(true)
+            .setTimeoutAfter(120_000L)
+            .setGroup("agent.ask")
+            .addAction(Notification.Action.Builder(null, tr("Open Laptop Screen"), openScreen).build())
+            .addAction(Notification.Action.Builder(null, tr("Remote"), openRemote).build())
         runCatching { n.notify(ID_AGENT_ASK, b.build()) }
     }
 

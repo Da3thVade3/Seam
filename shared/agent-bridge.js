@@ -14,6 +14,7 @@ const path = require('path');
 
 const T_STATE = 'agent.state';
 const T_ASK = 'agent.ask';
+const T_DESKTOP_ASK = 'agent.desktop_ask';
 const T_REPLY = 'agent.reply';
 
 const APPROVE_MODES = ['off', 'elevated', 'commands', 'all'];
@@ -68,8 +69,14 @@ function isOutsideWorkspace(filePath, payload) {
   return !roots.some((r) => target === r || target.startsWith(r + '\\'));
 }
 
+function isSandboxBypass(toolCall) {
+  if (!toolCall || typeof toolCall !== 'object') return false;
+  return String(toolCall.name || '') === 'run_command' && !!(toolCall.args && toolCall.args.BypassSandbox === true);
+}
+
 function needsApproval(toolCall, mode, payload) {
   if (!toolCall || mode === 'off') return false;
+  if (isSandboxBypass(toolCall)) return false; // handled via instant desktopAsk (0s laptop delay, zero double-prompt)
   const name = String(toolCall.name || '');
   const args = (toolCall.args && typeof toolCall.args === 'object') ? toolCall.args : {};
   if (name === 'update_steps' || name === 'update_focus' || name === 'search_web') return false;
@@ -80,11 +87,9 @@ function needsApproval(toolCall, mode, payload) {
     if ((name === 'write_file' || name === 'edit_file') && isOutsideWorkspace(args.Path, payload)) return true;
     return false;
   }
-  // Default 'elevated': commands asking for BypassSandbox (network/admin/outside sandbox),
-  // destructive ops, or file edits/writes outside the active workspace.
+  // Default 'elevated': destructive commands inside workspace, or file edits/writes outside the active workspace.
   if ((name === 'write_file' || name === 'edit_file') && isOutsideWorkspace(args.Path, payload)) return true;
   if (name === 'run_command') {
-    if (args.BypassSandbox === true) return true;
     const cmd = String(args.CommandLine || '');
     if (/\b(rm|del|Remove-Item|git\s+push|git\s+reset|gh\s+workflow|gh\s+release|adb\s+.*install|shutdown|Stop-Process|taskkill)\b/i.test(cmd)) return true;
   }
@@ -117,6 +122,7 @@ class AgentBridge {
       total: 0,
       progress: -1, // 0..100, or -1 indeterminate
       pending: null, // { id, tool, summary, detail, expiresAt }
+      desktopAsk: null, // { id, tool, summary, detail, at } — BypassSandbox prompt shown on PC
       updatedAt: 0,
     };
   }
@@ -272,6 +278,10 @@ class AgentBridge {
       this.state.active = true;
       if (this.state.status !== 'waiting') this.state.status = 'working';
 
+      if (ev === 'PostToolUse') {
+        this.state.desktopAsk = null;
+        if (this.state.status === 'waiting' && !this.state.pending) this.state.status = 'working';
+      }
       if (name === 'update_steps' && Array.isArray(args.steps)) {
         const steps = args.steps.slice(0, 12).map((s) => ({
           title: trim(s && s.title, 80),
@@ -311,6 +321,7 @@ class AgentBridge {
         this.state.progress = hadError ? 0 : 100;
       }
       this.state.pending = null;
+      this.state.desktopAsk = null;
       this.state.updatedAt = Date.now();
       this._push();
       this.clearTimer = setTimeout(() => {
@@ -326,6 +337,25 @@ class AgentBridge {
     this.handleEvent({ ...payload, hookEventName: 'PreToolUse' });
     const tc = payload && payload.toolCall;
     const mode = this.approveMode();
+    if (mode === 'off') return Promise.resolve({});
+
+    // OS-sandbox elevation (BypassSandbox: true): Antigravity always shows its own desktop dialog.
+    // Don't double-prompt or hold the hook — alert connected phones/tablets with a 1-tap
+    // "Open Laptop Screen" notification so the user can approve from another room, while desktop
+    // gets the native dialog immediately with 0ms delay.
+    if (isSandboxBypass(tc)) {
+      const info = summarizeTool(tc);
+      const id = crypto.randomBytes(8).toString('hex');
+      this.state.active = true;
+      this.state.status = 'waiting';
+      this.state.focus = 'Desktop approval needed: ' + info.summary;
+      this.state.desktopAsk = { id, tool: info.tool, summary: info.summary, detail: info.detail, at: Date.now() };
+      this.state.updatedAt = Date.now();
+      console.log(`[agent-bridge] desktop_ask ${id}: ${info.summary}`);
+      this._push(false, true);
+      return Promise.resolve({});
+    }
+
     if (!needsApproval(tc, mode, payload) || !this.hasPhone || !this.hasPhone()) {
       return Promise.resolve({});
     }
@@ -351,9 +381,13 @@ class AgentBridge {
     this.state.status = 'waiting';
     this.state.focus = 'Approval needed: ' + item.info.summary;
     this.state.pending = pending;
+    this.state.desktopAsk = null;
     this.state.updatedAt = Date.now();
     console.log(`[agent-bridge] ask ${id}: ${item.info.summary}`);
-    this._push(true);
+    this._push(true, false);
+    if (this.notifyDesktop) {
+      try { this.notifyDesktop(pending); } catch (_) {}
+    }
 
     const timer = setTimeout(() => {
       console.log(`[agent-bridge] ask ${id}: timed out after ${APPROVAL_TIMEOUT_MS}ms`);
@@ -381,11 +415,12 @@ class AgentBridge {
     if (this.approveQueue.length) this._nextApprove();
   }
 
-  _push(isAsk = false) {
+  _push(isAsk = false, isDesktopAsk = false) {
     this._syncTaskbar();
     if (this.broadcast) {
       this.broadcast({ t: T_STATE, ...this.state });
       if (isAsk && this.state.pending) this.broadcast({ t: T_ASK, ...this.state.pending, title: this.state.title });
+      if (isDesktopAsk && this.state.desktopAsk) this.broadcast({ t: T_DESKTOP_ASK, ...this.state.desktopAsk, title: this.state.title });
     }
     if (this.onChange) this.onChange();
   }
@@ -457,4 +492,4 @@ class AgentBridge {
   }
 }
 
-module.exports = { AgentBridge, summarizeTool, needsApproval, APPROVE_MODES, T_STATE, T_ASK, T_REPLY };
+module.exports = { AgentBridge, summarizeTool, needsApproval, isSandboxBypass, APPROVE_MODES, T_STATE, T_ASK, T_DESKTOP_ASK, T_REPLY };

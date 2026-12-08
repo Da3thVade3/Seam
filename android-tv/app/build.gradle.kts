@@ -27,8 +27,8 @@ android {
         applicationId = "com.seam.tv"
         minSdk = 24 // Android TV 7.0 (older TVs: received files go straight into Downloads, Files.kt)
         targetSdk = 36
-        versionCode = 30315
-        versionName = "3.3.7"
+        versionCode = 30316
+        versionName = "3.3.7.1"
     }
     sourceSets {
         getByName("main") {

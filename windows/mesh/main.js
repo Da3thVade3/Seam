@@ -807,6 +807,14 @@ function start() {
       w.minimize();
       return w;
     },
+    notifyDesktop: (ask) => {
+      if (!Notification.isSupported()) return;
+      try {
+        const n = new Notification({ title: t('Approve agent action?'), body: ask.summary + (ask.detail ? '\n' + ask.detail : '') });
+        n.on('click', () => goTab('home'));
+        n.show();
+      } catch (_) {}
+    },
     onChange: pushState,
   });
   agentBridge.start();

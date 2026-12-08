@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const { AgentBridge, needsApproval, summarizeTool } = require('../agent-bridge.js');
+const { AgentBridge, needsApproval, isSandboxBypass, summarizeTool } = require('../agent-bridge.js');
 
 function invokeHttp(bridge, urlPath, token, body) {
   return new Promise((resolve) => {
@@ -110,15 +110,17 @@ test('v3.3.7 AgentBridge tracks update_steps, update_focus, taskbar progress & t
   }
 });
 
-test('v3.3.7 AgentBridge /approve waits for explicit phone Approve or Deny', async () => {
+test('v3.3.7 AgentBridge /approve waits for explicit phone Approve or Deny and routes BypassSandbox cleanly', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seam-agent-ask-'));
   const sent = [];
+  const desktopNotifs = [];
   const bridge = new AgentBridge({
     dir,
     settings: { agent: { approveMode: 'elevated' } },
     broadcast: (m) => sent.push(m),
     hasPhone: () => true,
     getMainWin: () => null,
+    notifyDesktop: (ask) => desktopNotifs.push(ask),
     onChange: () => {},
   });
   try {
@@ -126,21 +128,34 @@ test('v3.3.7 AgentBridge /approve waits for explicit phone Approve or Deny', asy
     const wsPayload = { workspacePaths: ['C:\\work\\proj'], artifactDirectoryPath: 'C:\\art' };
     assert.equal(needsApproval({ name: 'read_file', args: { Path: 'C:\\work\\proj\\a.js' } }, 'elevated', wsPayload), false);
     assert.equal(needsApproval({ name: 'read_file', args: { Path: 'C:\\Users\\Manan\\AppData\\Roaming\\Seam\\settings.json' } }, 'elevated', wsPayload), true);
-    // BypassSandbox run_command prompts in elevated mode
-    assert.equal(needsApproval({ name: 'run_command', args: { CommandLine: 'git push', BypassSandbox: true } }, 'elevated'), true);
-    assert.equal(summarizeTool({ name: 'run_command', args: { CommandLine: 'git push', toolSummary: 'Push branch' } }).summary, 'Push branch');
-
-    // Concurrent /approve calls queue cleanly (FIFO) without superseding each other back to 'ask'
-    const pAllow = invokeHttp(bridge, '/approve', bridge.token, {
+    // BypassSandbox returns {} immediately (0ms laptop delay) & broadcasts agent.desktop_ask to phones
+    assert.equal(isSandboxBypass({ name: 'run_command', args: { CommandLine: 'git push', BypassSandbox: true } }), true);
+    const resBypass = await invokeHttp(bridge, '/approve', bridge.token, {
       hookEventName: 'PreToolUse',
       toolCall: { name: 'run_command', args: { CommandLine: 'git push origin main', BypassSandbox: true, toolSummary: 'Push Seam' } },
     });
+    assert.equal(resBypass.status, 200);
+    assert.deepEqual(resBypass.json, {});
+    assert.ok(sent.some((m) => m.t === 'agent.desktop_ask' && m.summary === 'Push Seam'));
+    // PostToolUse clears desktopAsk
+    await invokeHttp(bridge, '/event', bridge.token, { hookEventName: 'PostToolUse', toolCall: { name: 'run_command' } });
+    assert.equal(bridge.state.desktopAsk, null);
+
+    // Destructive in-sandbox commands queue cleanly (FIFO) and notify both phone & desktop
+    assert.equal(needsApproval({ name: 'run_command', args: { CommandLine: 'git reset --hard' } }, 'elevated'), true);
+    assert.equal(summarizeTool({ name: 'run_command', args: { CommandLine: 'git push', toolSummary: 'Push branch' } }).summary, 'Push branch');
+
+    const pAllow = invokeHttp(bridge, '/approve', bridge.token, {
+      hookEventName: 'PreToolUse',
+      toolCall: { name: 'run_command', args: { CommandLine: 'git reset --soft HEAD~1', toolSummary: 'Reset branch' } },
+    });
     const pDeny = invokeHttp(bridge, '/approve', bridge.token, {
       hookEventName: 'PreToolUse',
-      toolCall: { name: 'run_command', args: { CommandLine: 'rm -rf build', BypassSandbox: true } },
+      toolCall: { name: 'run_command', args: { CommandLine: 'rm -rf build' } },
     });
     const askMsg = sent.find((m) => m.t === 'agent.ask');
     assert.ok(askMsg && askMsg.id);
+    assert.equal(desktopNotifs.length, 1);
     assert.equal(bridge.onReply({ id: askMsg.id, decision: 'allow' }, "Manan's S24"), true);
     const resAllow = await pAllow;
     assert.equal(resAllow.status, 200);

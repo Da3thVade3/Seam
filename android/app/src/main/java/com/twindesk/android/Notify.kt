@@ -670,21 +670,31 @@ object Notify {
 
     fun cancelAgent(ctx: Context) = runCatching { nm(ctx).cancel(ID_AGENT) }.let { }
 
+    private fun openAgentHome(ctx: Context): PendingIntent = PendingIntent.getActivity(
+        ctx, 2100, Intent(ctx, MainActivity::class.java).putExtra("tab", "home").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     fun agentAsk(ctx: Context, id: String, summary: String, detail: String, fromName: String) {
         val n = nm(ctx)
         if (n.getNotificationChannel(CH_AGENT_ASK) == null) channels(ctx)
         val body = if (detail.isNotEmpty()) "$summary\n$detail" else summary
+        // Biometric-gated security: hide details on lock screen and never offer a 1-tap Approve
+        // broadcast action. Tapping Open / notification launches Seam Home where BiometricPrompt verifies
+        // the user before allowing; Deny stays 1-tap since blocking is always safe.
+        val openHome = openAgentHome(ctx)
         val b = Notification.Builder(ctx, CH_AGENT_ASK)
             .setSmallIcon(R.drawable.ic_stat)
             .setSubText("Antigravity · $fromName")
             .setContentTitle(tr("Approve agent action?"))
             .setContentText(summary)
             .setStyle(Notification.BigTextStyle().bigText(body))
-            .setContentIntent(openApp(ctx))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setContentIntent(openHome)
             .setAutoCancel(true)
             .setTimeoutAfter(25_000L)
             .setGroup("agent.ask")
-            .addAction(Notification.Action.Builder(null, tr("Approve"), action(ctx, ActionReceiver.AGENT_ALLOW, 2101, id)).build())
+            .addAction(Notification.Action.Builder(null, tr("Open to Approve"), openHome).build())
             .addAction(Notification.Action.Builder(null, tr("Deny"), action(ctx, ActionReceiver.AGENT_DENY, 2102, id)).build())
         runCatching { n.notify(ID_AGENT_ASK, b.build()) }
     }

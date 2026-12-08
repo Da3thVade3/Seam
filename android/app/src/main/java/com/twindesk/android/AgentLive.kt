@@ -1,7 +1,12 @@
 // Seam (fork of TwinDesk) — Copyright (C) 2026 inukaasith & Seam contributors. GPL-3.0, see LICENSE.
-// Live Antigravity agent progress & remote Approve / Deny prompts from the connected PC.
+// Live Antigravity agent progress & biometric-gated remote Approve / Deny prompts from the connected PC.
 package com.twindesk.android
 
+import android.app.Activity
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
+import android.os.CancellationSignal
 import org.json.JSONObject
 
 class AgentLive(core: Core) : Feature(core) {
@@ -23,6 +28,7 @@ class AgentLive(core: Core) : Feature(core) {
     @Volatile var total: Int = 0; private set
     @Volatile var progress: Int = -1; private set
     @Volatile var pending: PendingAsk? = null; private set
+    @Volatile var authError: String = ""; private set
 
     private var lastAskNotifiedId: String = ""
 
@@ -58,6 +64,7 @@ class AgentLive(core: Core) : Feature(core) {
                         expiresAt = p.optLong("expiresAt", 0L),
                     )
                 } else {
+                    authError = ""
                     null
                 }
 
@@ -76,6 +83,7 @@ class AgentLive(core: Core) : Feature(core) {
                         expiresAt = m.optLong("expiresAt", 0L),
                     )
                     pending = p
+                    authError = ""
                     active = true
                     status = "waiting"
                     if (m.optString("title", "").isNotEmpty()) title = m.optString("title", "")
@@ -87,6 +95,45 @@ class AgentLive(core: Core) : Feature(core) {
             }
         }
         return false
+    }
+
+    // Security Option 2: require BiometricPrompt (fingerprint / strong biometric or device screen lock)
+    // before ever sending "allow" back to the PC. Never allows 1-tap approval from the lock screen.
+    fun approveWithBiometric(activity: Activity, id: String, summary: String) {
+        if (id.isEmpty()) return
+        authError = ""
+        val builder = BiometricPrompt.Builder(activity)
+            .setTitle(tr("Approve agent action"))
+            .setSubtitle(summary.ifEmpty { tr("Verify your identity to allow") })
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            builder.setDeviceCredentialAllowed(true)
+        }
+        val cancel = CancellationSignal()
+        runCatching {
+            builder.build().authenticate(
+                cancel,
+                activity.mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        authError = ""
+                        reply(id, "allow")
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        authError = errString.toString()
+                        core.changed()
+                    }
+                }
+            )
+        }.onFailure {
+            authError = tr("Set a screen lock or fingerprint on this device to approve remotely.")
+            core.changed()
+        }
     }
 
     fun reply(id: String, decision: String) {
@@ -104,6 +151,7 @@ class AgentLive(core: Core) : Feature(core) {
         )
         if (pending?.id == id) {
             pending = null
+            authError = ""
             if (status == "waiting") {
                 status = "working"
                 focus = when (dec) {
@@ -128,6 +176,7 @@ class AgentLive(core: Core) : Feature(core) {
         total = 0
         progress = -1
         pending = null
+        authError = ""
         lastAskNotifiedId = ""
         Notify.cancelAgent(core.ctx)
         Notify.cancelAgentAsk(core.ctx)

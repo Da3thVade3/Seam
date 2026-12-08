@@ -164,18 +164,25 @@ test('v3.3.7 Android Kotlin & Windows wiring integrity', () => {
   const servicesKt = fs.readFileSync(path.join(ROOT, 'android/app/src/main/java/com/twindesk/android/Services.kt'), 'utf8');
   const coreKt = fs.readFileSync(path.join(ROOT, 'android/app/src/main/java/com/twindesk/android/Core.kt'), 'utf8');
   const mainKt = fs.readFileSync(path.join(ROOT, 'android/app/src/main/java/com/twindesk/android/MainActivity.kt'), 'utf8');
+  const hookJs = fs.readFileSync(path.join(ROOT, 'shared/agent-hook.js'), 'utf8');
   const settingsJs = require('../../windows/settings.js');
 
   assert.match(agentKt, /"agent\.state"/);
   assert.match(agentKt, /"agent\.ask"/);
   assert.match(agentKt, /"agent\.reply"/);
+  assert.match(agentKt, /fun approveWithBiometric\(/);
+  assert.match(agentKt, /BiometricPrompt\.Builder/);
   assert.match(notifyKt, /fun agentProgress\(/);
   assert.match(notifyKt, /fun agentAsk\(/);
   assert.match(notifyKt, /setRequestPromotedOngoing\(true\)/);
-  assert.match(servicesKt, /AGENT_ALLOW -> core\.agent\.reply\(arg, "allow"\)/);
+  assert.match(notifyKt, /VISIBILITY_PRIVATE/);
+  assert.doesNotMatch(notifyKt, /AGENT_ALLOW/);
+  assert.doesNotMatch(servicesKt, /AGENT_ALLOW/);
   assert.match(servicesKt, /AGENT_DENY -> core\.agent\.reply\(arg, "deny"\)/);
   assert.match(coreKt, /val agent = AgentLive\(this\)/);
   assert.match(mainKt, /AgentLiveCard\(core, v\)/);
+  assert.match(mainKt, /approveWithBiometric\(/);
+  assert.match(hookJs, /typeof obj\.decision === 'string'/);
   assert.equal(settingsJs.normalize({}).agent.approveMode, 'elevated');
   assert.equal(settingsJs.normalize({ agent: { approveMode: 'all' } }).agent.approveMode, 'all');
   assert.equal(settingsJs.normalize({ agent: { approveMode: 'bogus' } }).agent.approveMode, 'elevated');

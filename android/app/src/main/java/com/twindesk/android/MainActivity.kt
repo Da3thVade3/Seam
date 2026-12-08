@@ -815,6 +815,7 @@ private fun AgentLiveCard(core: Core, v: Int) {
             }
 
             if (pending != null) {
+                val act = LocalContext.current as? Activity
                 Column(
                     Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -827,14 +828,19 @@ private fun AgentLiveCard(core: Core, v: Int) {
                     if (pending.detail.isNotEmpty()) {
                         Text(pending.detail, color = pal.muted, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
+                    Text(
+                        ag.authError.ifEmpty { tr("Fingerprint or screen lock required to approve") },
+                        color = if (ag.authError.isNotEmpty()) pal.bad else pal.muted,
+                        fontSize = 11.5.sp,
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { ag.reply(pending.id, "allow") },
+                            onClick = { if (act != null) ag.approveWithBiometric(act, pending.id, pending.summary) },
                             colors = ButtonDefaults.buttonColors(containerColor = pal.good, contentColor = Color.White),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier.weight(1f).height(40.dp),
                         ) {
-                            Text(tr("Approve"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(tr("Verify & Approve"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                         Button(
                             onClick = { ag.reply(pending.id, "deny") },

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Seam (fork of TwinDesk) — Antigravity lifecycle hook client (zero dependencies).
 // Invoked by ~/.gemini/config/hooks.json on SessionStart, PreInvocation, PreToolUse, PostToolUse, Stop.
-// Sends progress & approval requests to Seam's localhost-only bridge; if Seam isn't running, exits
-// immediately with {} so Antigravity is never delayed or blocked.
+// Sends progress & approval requests to Seam's localhost-only bridge; if Seam isn't running or has no
+// approval decision to return, exits cleanly with empty stdout so Antigravity continues normally.
 'use strict';
 
 const fs = require('fs');
@@ -12,8 +12,10 @@ const http = require('http');
 const appData = process.env.APPDATA || path.join(process.env.USERPROFILE || '', 'AppData', 'Roaming');
 const metaPath = path.join(appData, 'Seam', 'agent-bridge.json');
 
-function done(obj = {}) {
-  process.stdout.write(JSON.stringify(obj));
+function done(obj) {
+  if (obj && typeof obj === 'object' && typeof obj.decision === 'string' && obj.decision) {
+    process.stdout.write(JSON.stringify(obj));
+  }
   process.exit(0);
 }
 
@@ -24,9 +26,9 @@ process.stdin.on('end', () => {
   let meta;
   try {
     meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-    if (!meta || !meta.port || !meta.token) return done({});
+    if (!meta || !meta.port || !meta.token) return done(null);
   } catch (_) {
-    return done({});
+    return done(null);
   }
 
   let payload = {};
@@ -56,16 +58,16 @@ process.stdin.on('end', () => {
     res.on('data', (c) => { out += c; });
     res.on('end', () => {
       try {
-        const parsed = out ? JSON.parse(out) : {};
+        const parsed = out ? JSON.parse(out) : null;
         return done(parsed);
       } catch (_) {
-        return done({});
+        return done(null);
       }
     });
   });
 
-  req.on('timeout', () => { req.destroy(); done(isApprove ? { decision: 'ask' } : {}); });
-  req.on('error', () => done({}));
+  req.on('timeout', () => { req.destroy(); done(null); });
+  req.on('error', () => done(null));
   req.write(body);
   req.end();
 });

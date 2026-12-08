@@ -117,7 +117,6 @@ class ActionReceiver : BroadcastReceiver() {
             FILES_CANCEL -> core.files.cancel(arg) // a transfer's notification: Cancel
             FILES_PAUSE -> core.files.pause(arg) // … Pause (Send files): the rest waits on the Files page
             LOCK_PC -> core.dev.ask("lock")
-            AGENT_ALLOW -> core.agent.reply(arg, "allow")
             AGENT_DENY -> core.agent.reply(arg, "deny")
             PAIR_CODE -> {
                 val code = android.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence("code")?.toString() ?: ""
@@ -144,7 +143,6 @@ class ActionReceiver : BroadcastReceiver() {
         const val LOCK_PC = "com.seam.app.LOCK_PC"
         const val FILES_CANCEL = "com.seam.app.FILES_CANCEL"
         const val FILES_PAUSE = "com.seam.app.FILES_PAUSE"
-        const val AGENT_ALLOW = "com.seam.app.AGENT_ALLOW"
         const val AGENT_DENY = "com.seam.app.AGENT_DENY"
     }
 }

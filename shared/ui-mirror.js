@@ -70,18 +70,22 @@
         controls = UI.switch((v) => api.setPhone({ controls: v ? 'side' : 'top' }), { label: tr('Side panel') });
         rows.push(UI.row(tr('Side panel'), tr('All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.'), [controls]));
       }
-      let enterSends = null, enterAll = null, enterAllRow = null, arrowSwipe = null, hover = null;
+      let enterSends = null, enterAll = null, enterAllRow = null, arrowSwipe = null, hover = null, uhidMouse = null, autoDex = null;
       {
         enterSends = UI.switch((v) => api.setPhone({ enterSends: v }), { label: tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }) });
         rows.push(UI.row(tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }), tr('In WhatsApp, Instagram and Telegram. {shortcut} adds a new line.', { shortcut: mac ? '⇧Return' : 'Shift+Enter' }), [enterSends]));
         // Every other app too (#359): the phone's Accessibility finds the field's Send or its Enter action.
         enterAll = UI.switch((v) => api.setPhone({ enterAll: v }), { label: tr('In every app') });
-        enterAllRow = UI.row(tr('In every app'), tr('{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.', { key: mac ? 'Return' : 'Enter' }), [enterAll]);
+        enterAllRow = UI.row(tr('In every app'), tr('{key} sends or searches in any app: comments, chats, search boxes. Needs Seam’s Accessibility service on the phone.', { key: mac ? 'Return' : 'Enter' }), [enterAll]);
         rows.push(enterAllRow);
         arrowSwipe = UI.switch((v) => api.setPhone({ arrowSwipe: v }), { label: tr('Arrow keys swipe') });
         rows.push(UI.row(tr('Arrow keys swipe'), tr('Up and down through feeds and Shorts, left and right through pages. Off: arrows move the text cursor.'), [arrowSwipe]));
         hover = UI.switch((v) => api.setPhone({ hover: v }), { label: tr('Mouse hover') });
         rows.push(UI.row(tr('Mouse hover'), tr('Apps on the phone see the pointer pass over them, as with a mouse plugged in. Off: only clicks and drags reach the phone.'), [hover]));
+        uhidMouse = UI.switch((v) => api.setPhone({ uhidMouse: v }), { label: tr('Native Android mouse (UHID)') });
+        rows.push(UI.row(tr('Native Android mouse (UHID)'), tr('Uses Samsung / Android’s native hardware cursor instead of Seam’s overlay arrow. Needs wireless debugging.'), [uhidMouse]));
+        autoDex = UI.switch((v) => api.setPhone({ autoDex: v }), { label: tr('Start New Samsung DeX on USB') });
+        rows.push(UI.row(tr('Start New Samsung DeX on USB'), tr('Automatically switches to One UI Home and starts New Samsung DeX when a Galaxy tablet connects over USB, then exits DeX and restores your custom launcher on unplug.'), [autoDex]));
       }
       // The phone's own screen stays dark while an app window is open (settings.phone.keepPanelOff, #247).
       let keepOff = null;
@@ -136,6 +140,8 @@
         if (enterAll) { enterAll.set(st.enterAll === true); enterAllRow.hidden = st.enterSends === false; }
         if (arrowSwipe) arrowSwipe.set(st.arrowSwipe === true);
         if (hover) hover.set(st.hover !== false);
+        if (uhidMouse) uhidMouse.set(st.uhidMouse !== false);
+        if (autoDex) autoDex.set(st.autoDex !== false);
         if (keepOff) keepOff.set(st.keepPanelOff === true);
         const wins = br.windows || [];
         if (rotateBtn) {

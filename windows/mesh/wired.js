@@ -41,7 +41,7 @@ class Wired extends EventEmitter {
     Object.assign(this, { adb, raw, peer, getId, getName, hasPhone, autoDex });
     this.plugged = new Map(); // USB serial -> {nonce, at, linked}
     this.byDevice = new Map(); // phone deviceId -> USB serial (from phone.wired)
-    this.dexStarted = new Set(); // USB serials where Seam itself turned New Samsung DeX on
+    this.dexStarted = new Map(); // USB serial -> { prevHome } where Seam turned New Samsung DeX on
     this.asked = new WeakSet(); // sessions (ctx) not on the cable that were asked onto it once
     this.turn = new TurnThread({ port: TURN_PORT });
     this.turnOk = false;
@@ -249,22 +249,43 @@ class Wired extends EventEmitter {
   }
 
   // Samsung Galaxy tablets (One UI 6+): start New Samsung DeX automatically when plugged in via USB.
+  // If the tablet uses a 3rd-party launcher (e.g. OneLite/Nova), temporarily switch HOME role to
+  // Samsung One UI Home (required by New DeX) and restore the original launcher on unplug.
   async _maybeStartDex(serial) {
     if (!this.autoDex || !this.autoDex()) return;
     const ch = await this.adb.shell(serial, 'getprop ro.build.characteristics', { timeout: 4000 });
     if (ch.code || !/tablet/i.test(ch.out || '')) return;
     const cur = await this.adb.shell(serial, 'settings get system new_dex', { timeout: 4000 });
     if (cur.code || (cur.out || '').trim() !== '0') return;
+
+    const ONE_UI_HOME = 'com.sec.android.app.launcher';
+    let prevHome = '';
+    const role = await this.adb.shell(serial, 'cmd role get-role-holders --user 0 android.app.role.HOME', { timeout: 4000 });
+    const holder = (!role.code ? (role.out || '').trim().split(/\s+/)[0] : '') || '';
+    if (holder && holder !== ONE_UI_HOME && /^[a-zA-Z0-9._]+$/.test(holder)) {
+      const sw = await this.adb.shell(serial, `cmd role add-role-holder --user 0 android.app.role.HOME ${ONE_UI_HOME}`, { timeout: 5000 });
+      if (!sw.code) {
+        prevHome = holder;
+        console.log(`[wired] ${serial}: switched HOME role from ${prevHome} to ${ONE_UI_HOME} for New DeX`);
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    }
+
     const r = await this.adb.shell(serial, 'settings put system new_dex 1', { timeout: 4000 });
     if (!r.code) {
-      this.dexStarted.add(serial);
+      this.dexStarted.set(serial, { prevHome });
       console.log(`[wired] ${serial}: started New Samsung DeX on USB connect`);
+    } else if (prevHome) {
+      await this.adb.shell(serial, `cmd role add-role-holder --user 0 android.app.role.HOME ${prevHome}`, { timeout: 4000 });
     }
   }
 
-  // If Seam itself turned New Samsung DeX on when plugged in, cleanly exit it over Wi-Fi ADB on unplug.
+  // If Seam itself turned New Samsung DeX on when plugged in, cleanly exit it over Wi-Fi ADB on unplug
+  // and restore any previous custom launcher.
   async _maybeStopDex(usbSerial, allDevs) {
-    if (!this.dexStarted.delete(usbSerial)) return;
+    const info = this.dexStarted.get(usbSerial);
+    if (!info) return;
+    this.dexStarted.delete(usbSerial);
     if (!this.autoDex || !this.autoDex()) return;
     const others = (allDevs || []).filter((d) => d.state === 'device' && !isUsb(d.serial));
     for (const d of others) {
@@ -272,6 +293,11 @@ class Wired extends EventEmitter {
       if (!sn.code && (sn.out || '').trim() === usbSerial) {
         const r = await this.adb.shell(d.serial, 'settings put system new_dex 0', { timeout: 4000 });
         if (!r.code) console.log(`[wired] ${usbSerial}: exited New Samsung DeX on USB unplug (via ${d.serial})`);
+        if (info.prevHome && /^[a-zA-Z0-9._]+$/.test(info.prevHome)) {
+          await new Promise((res) => setTimeout(res, 400));
+          const rs = await this.adb.shell(d.serial, `cmd role add-role-holder --user 0 android.app.role.HOME ${info.prevHome}`, { timeout: 5000 });
+          if (!rs.code) console.log(`[wired] ${usbSerial}: restored HOME launcher ${info.prevHome}`);
+        }
         return;
       }
     }

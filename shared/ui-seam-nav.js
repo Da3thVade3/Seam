@@ -70,6 +70,7 @@
     'iossign',
     'meshmgr',
     'biounlock',
+    'media',
     'debug',
     'overview',
     'android-overview',

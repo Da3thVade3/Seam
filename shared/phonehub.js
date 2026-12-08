@@ -36,14 +36,14 @@ const ASKS = {
   [T.CALL_DO]: 'calls', [T.CALL_LOG]: 'calls', [T.CONTACTS]: 'calls',
   [T.SMS_THREADS]: 'messages', [T.SMS_THREAD]: 'messages', [T.SMS_PART]: 'messages', [T.SMS_SEND]: 'messages',
   [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_VIEW]: 'media', [T.MEDIA_SAVE]: 'media', [T.MEDIA_DELETE]: 'media', [T.MEDIA_ALBUMS]: 'media',
-  [T.FS_LIST]: 'files', [T.FS_DO]: 'files', [T.FS_SAVE]: 'files',
+  [T.FS_LIST]: 'files', [T.FS_CAT]: 'files', [T.FS_THUMB]: 'files', [T.FS_STAGE]: 'files', [T.FS_DO]: 'files', [T.FS_SAVE]: 'files',
 };
 // The phone's answers, passed to the window.
 const ANSWERS = {
   [T.CALL_DONE]: 'calls', [T.CALL_LOG]: 'calls', [T.CONTACTS]: 'calls',
   [T.SMS_THREADS]: 'messages', [T.SMS_THREAD]: 'messages', [T.SMS_PART]: 'messages', [T.SMS_SENT]: 'messages', [T.SMS_NEW]: 'messages',
   [T.MEDIA_LIST]: 'media', [T.MEDIA_THUMB]: 'media', [T.MEDIA_VIEW]: 'media', [T.MEDIA_DELETE]: 'media', [T.MEDIA_ALBUMS]: 'media',
-  [T.FS_LIST]: 'files', [T.FS_DONE]: 'files',
+  [T.FS_LIST]: 'files', [T.FS_CAT]: 'files', [T.FS_THUMB]: 'files', [T.FS_STAGE]: 'files', [T.FS_DONE]: 'files',
 };
 // A path on the phone, relative to its shared storage: no '..', no empty or odd segments.
 const phonePath = (v) => {
@@ -95,6 +95,7 @@ class PhoneHub extends EventEmitter {
     this.unread = 0; // texts that came in since the Messages page was last looked at
     this.audio = null;
     this.muted = false;
+    this.staged = new Map(); // `${deviceId}\0${phonePath}` -> { file, name, icon }
 
     server.on('client', (ctx) => isPhone(ctx) && this.started());
     server.on('closed', (ctx) => isPhone(ctx) && this.stopped());
@@ -179,6 +180,7 @@ class PhoneHub extends EventEmitter {
     this.state = null;
     this.call = null;
     this.unread = 0;
+    this.staged.clear();
     this.loadBackup(false);
     this.policy();
     this.applyAudio();
@@ -190,6 +192,7 @@ class PhoneHub extends EventEmitter {
 
   stopped() {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
+    this.staged.clear();
     if (this.share) this.share.stopped();
     if (this.tether) this.tether.stopped();
     if (this.phoneNet) this.phoneNet.stopped();
@@ -260,6 +263,8 @@ class PhoneHub extends EventEmitter {
         return this.shareImage(r.data, r.name);
       case 'openImage':
         return this.openImage(r.data, r.name, r.with === true);
+      case 'openStaged':
+        return this.openStaged(r.path, r.with === true);
       case 'backup': { // Photos › settings › Photo backup: {a: 'load'} when they open, then photo-backup.js's act
         const b = this.loadBackup(true);
         if (!b) return;
@@ -323,6 +328,84 @@ class PhoneHub extends EventEmitter {
     }
   }
 
+  // Phone Files: drag any staged phone file (photo, video, PDF, DOCX, APK, audio, etc.)
+  // directly onto Windows Desktop, File Explorer, Chrome, Discord, or any app via Electron startDrag.
+  dragFile(webContents, relPath, name, thumbData) {
+    const p = phonePath(relPath);
+    if (!webContents || !p) return false;
+    const key = this.stageKey(p);
+    const entry = this.staged.get(key);
+    const fs = require('fs');
+    if (!entry || !entry.file || !fs.existsSync(entry.file)) return false;
+    let icon = thumbData ? photoImage(thumbData) : null;
+    if (icon) {
+      const sz = icon.getSize();
+      if (sz.width > 96 || sz.height > 96) icon = icon.resize(sz.width >= sz.height ? { width: 96 } : { height: 96 });
+    } else if (entry.icon && !entry.icon.isEmpty()) {
+      icon = entry.icon;
+    } else {
+      // Electron startDrag on Windows requires a valid non-empty NativeImage icon.
+      const FALLBACK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAOklEQVR4nGNgGAWjYBSMAggw/P//34iBgYGBkZGRgYGBgYGRkZGBgYGBgZGRkYGBgYGBkZGRgYFhFJAAAG9jBAf7cP2wAAAAAElFTkSuQmCC';
+      icon = require('electron').nativeImage.createFromDataURL(FALLBACK_PNG);
+    }
+    try {
+      webContents.startDrag({ file: entry.file, icon });
+      return true;
+    } catch (e) {
+      console.warn('[hub] drag file:', e.message);
+      return false;
+    }
+  }
+
+  openStaged(relPath, withPicker) {
+    const p = phonePath(relPath);
+    if (!p) return false;
+    const entry = this.staged.get(this.stageKey(p));
+    const fs = require('fs');
+    if (!entry || !entry.file || !fs.existsSync(entry.file)) return false;
+    if (withPicker && process.platform === 'win32') {
+      require('child_process').execFile('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', entry.file], { windowsHide: true }, () => {});
+      return true;
+    }
+    require('electron').shell.openPath(entry.file).then((err) => err && console.warn('[hub] open staged:', err), () => {});
+    return true;
+  }
+
+  stageKey(relPath) {
+    return `${(this.phone && this.phone.deviceId) || ''}\0${relPath}`;
+  }
+
+  writeStagedFile(relPath, name, b64) {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = path.join(require('os').tmpdir(), 'Seam Drag');
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      for (const f of fs.readdirSync(dir)) {
+        const fp = path.join(dir, f);
+        try { if (Date.now() - fs.statSync(fp).mtimeMs > 3600000) fs.rmSync(fp, { force: true }); } catch (_) { /* in use */ }
+      }
+      const clean = (fileName(name) || path.basename(relPath) || 'File').replace(/[\\:*?"<>|]/g, '_').slice(0, 140) || 'File';
+      const file = path.join(dir, clean);
+      fs.writeFileSync(file, Buffer.from(b64, 'base64'));
+      const key = this.stageKey(relPath);
+      const entry = { file, name: clean, icon: null };
+      this.staged.set(key, entry);
+      if (this.staged.size > 40) this.staged.delete(this.staged.keys().next().value);
+      // Pre-fetch the real OS shell icon (PDF, Word, MP3, ZIP, etc.) for drag-out.
+      try {
+        const { app } = require('electron');
+        if (app && typeof app.getFileIcon === 'function') {
+          app.getFileIcon(file, { size: 'normal' }).then((ico) => { if (ico && !ico.isEmpty()) entry.icon = ico; }).catch(() => {});
+        }
+      } catch (_) { /* non-Electron unit test */ }
+      return file;
+    } catch (e) {
+      console.warn('[hub] stage file:', e.message);
+      return '';
+    }
+  }
+
   // The picture as a file in the temp folder's TwinDesk Photos (emptied of ones over an hour old).
   tempPhoto(data, name) {
     const fs = require('fs');
@@ -382,6 +465,27 @@ class PhoneHub extends EventEmitter {
         const p = phonePath(m.path);
         if (p == null) return;
         Object.assign(out, { path: p, hidden: !!m.hidden });
+        break;
+      }
+      case T.FS_CAT: {
+        const cat = ['photos', 'videos', 'documents', 'downloads', 'audio'].includes(m.cat) ? m.cat : 'photos';
+        Object.assign(out, { cat, q: str(m.q, 120), n: n(m.n, 600, 300) });
+        break;
+      }
+      case T.FS_THUMB: {
+        out.paths = (Array.isArray(m.paths) ? m.paths : []).map(phonePath).filter((x) => x).slice(0, 200);
+        if (!out.paths.length) return;
+        break;
+      }
+      case T.FS_STAGE: {
+        const p = phonePath(m.path);
+        if (!p) return;
+        const entry = this.staged.get(this.stageKey(p));
+        if (entry && entry.file && require('fs').existsSync(entry.file)) {
+          this.emit('data', { t: T.FS_STAGE, path: p, name: entry.name, ok: true, cached: true });
+          return;
+        }
+        out.path = p;
         break;
       }
       case T.FS_DO: {
@@ -487,6 +591,17 @@ class PhoneHub extends EventEmitter {
 
   onAnswer(m) {
     if (!this.settings[ANSWERS[m.t]]) return;
+    if (m.t === T.FS_STAGE) {
+      const p = phonePath(m.path);
+      if (!p) return;
+      if (m.ok && typeof m.b64 === 'string' && m.b64.length <= 15e6) {
+        const file = this.writeStagedFile(p, m.name, m.b64);
+        this.emit('data', { t: T.FS_STAGE, path: p, name: str(m.name, 255), size: Number(m.size) || 0, ok: !!file, error: file ? '' : 'Couldn’t save temporary file' });
+      } else {
+        this.emit('data', { t: T.FS_STAGE, path: p, name: str(m.name, 255), size: Number(m.size) || 0, ok: false, tooBig: !!m.tooBig, error: str(m.error, 200) });
+      }
+      return;
+    }
     if ('data' in m) m = { ...m, data: picture(m.data, 12e6) }; // pictures only (thumbnails, previews, MMS)
     if (m.t === T.SMS_NEW && m.msg && !m.msg.out) {
       this.unread++;

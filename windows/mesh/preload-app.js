@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('macshare', {
   onGo: (fn) => ipcRenderer.on('go', (_e, tab) => fn(tab)),
   hub: call('hub'), // Calls, Messages and Photos (shared/phonehub.js)
   dragPhoto: (r) => ipcRenderer.send('dragPhoto', r), // Photos › native OS drag-out
+  dragFile: (r) => ipcRenderer.send('dragFile', r), // Phone Files › native OS drag-out for any file
   onHub: (fn) => ipcRenderer.on('hub', (_e, m) => fn(m)), // the phone's answers for them
   pair: call('pair'),
   connectAddress: call('connectAddress'),

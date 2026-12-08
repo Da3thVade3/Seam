@@ -26,7 +26,7 @@ object SearchIndex {
         Entry("Notification history", { tr("Notification history") }, "past notifications, missed, old alerts, history", "Notifications", ""),
         Entry("Send files", { tr("Send files") }, "send file, transfer, share file, airdrop, drag and drop, upload, photos to pc", "Files", ""),
         Entry("Received files", { tr("Received files") }, "downloads, where are files, received folder, save to", "Files", ""),
-        Entry("Browse the phone’s storage", { tr("Browse the phone’s storage") }, "phone files, file manager, storage, copy from phone, sd card", "FileAccess", "p2c"),
+        Entry("Browse the phone’s storage", { tr("Browse the phone’s storage") }, "phone files, file manager, storage, copy from phone, sd card, photos, videos, documents, downloads, audio, solid explorer, drag out", "FileAccess", "p2c"),
         Entry("Phone photos on the computer", { tr("Phone photos on the computer") }, "gallery, pictures, videos, copy photos", "Photos", "p2c"),
         Entry("Use the phone as a webcam", { tr("Use the phone as a webcam") }, "phone camera on pc, webcam, video call, zoom, share camera, virtual camera", "Camera", "p2c"),
         Entry("Scan document to PDF", { tr("Scan document to PDF") }, "scan document, document scanner, continuity camera, multi page pdf, phone camera scan, pages to pdf", "Camera", "p2c"),

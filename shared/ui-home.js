@@ -200,7 +200,11 @@
       const filesCard = el('div', { class: 'card seam-home-card keep-on' }, [
         el('div', { class: 'seam-sec-head' }, [el('span', { class: 'seam-sec-title', text: t('Photos & Files') })]),
         el('div', { class: 'seam-jump-list' }, [
-          makeJumpRow(t('Photos'), t('Browse & drag photos straight to desktop'), 'media', 'photo', () => go(hasPhone(UI.state) ? 'media' : 'connection')),
+          makeJumpRow(t('Phone Files'), t('Photos, Videos, Docs & Downloads — drag straight to desktop'), 'pfiles', 'folder', () => {
+            if (!hasPhone(UI.state)) return go('connection');
+            window.dispatchEvent(new CustomEvent('seam-pfiles-cat', { detail: 'photos' }));
+            go('pfiles');
+          }),
           makeJumpRow(t('File Sharing'), t('Send files, drag across edge & paste'), 'files', 'files'),
           makeJumpRow(t('Clipboard'), t('Recent synced text & images'), 'clipboard', 'clipboard'),
         ]),

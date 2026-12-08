@@ -1,8 +1,8 @@
 {
   "name": "seam-win",
   "productName": "Seam",
-  "version": "3.4.0",
-  "displayVersion": "3.4.0",
+  "version": "3.4.1",
+  "displayVersion": "3.4.1",
   "description": "Seam for Windows — Multi-device companion & KVM (enhanced fork of TwinDesk by inukaasith, GPL-3.0).",
   "license": "GPL-3.0",
   "private": true,

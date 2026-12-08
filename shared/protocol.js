@@ -400,6 +400,9 @@
       // Files: the phone's storage, through TwinDesk on it with All files access (no ADB). Paths are
       // relative to the phone's shared storage ('' its top, 'DCIM/Camera'), never '..'.
       FS_LIST: 'fs.list', // computer->phone {path, hidden?} | phone->computer {path, items: [{name, dir, size, at, n? (a folder's items)}], free, total, error?}
+      FS_CAT: 'fs.cat', // computer->phone {cat: 'photos'|'videos'|'documents'|'downloads'|'audio', q?, n?} | phone->computer {cat, items: [{name, path, size, at, kind, folder, dur?}], free, total, error?}
+      FS_THUMB: 'fs.thumb', // computer->phone {paths: [rel]} | phone->computer {path, data (data:image/jpeg;base64,...)}
+      FS_STAGE: 'fs.stage', // computer->phone {path} | phone->computer {path, name, ok, size?, b64?, tooBig?, error?}
       FS_DO: 'fs.do', // computer->phone {a: 'mkdir'|'rename'|'delete', path, name? (mkdir, rename: the new name), paths? (delete), ref}
       FS_DONE: 'fs.done', // phone->computer {ref, ok, error?, path (the folder that changed)}
       FS_SAVE: 'fs.save', // computer->phone {paths}: send these here, folders with what's in them (file.offer, drop 'send')

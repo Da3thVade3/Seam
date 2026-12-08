@@ -37,6 +37,11 @@ function setupIpc(ctx) {
     const h = ctx.phoneHub();
     if (h && h.dragImage) h.dragImage(e.sender, r.data, r.name);
   });
+  ipcMain.on('dragFile', (e, r) => {
+    if (!r || typeof r !== 'object') return;
+    const h = ctx.phoneHub();
+    if (h && h.dragFile) h.dragFile(e.sender, r.path, r.name, r.thumb);
+  });
 
   // via: one of its routes (Found nearby lists each network it is on), else the best one.
   const pairWith = (d, via) => {

@@ -124,6 +124,9 @@ class Hub(core: Core) : Feature(core) {
             Proto.T.MEDIA_HAS -> if (mediaOn && !core.link.ble) media().let { md -> val keys = m.optJSONArray("keys"); run { core.send(md.has(keys)) } }
             Proto.T.MEDIA_BACKUP -> if (mediaOn && !core.link.ble) media().let { md -> val id = m.str("id", 40); val batch = m.str("batch", 64); run { md.backup(id, batch) } }
             Proto.T.FS_LIST -> if (filesOn) fs().let { f -> run { core.send(f.list(m)) } }
+            Proto.T.FS_CAT -> if (filesOn) fs().let { f -> run { core.send(f.cat(m)) } }
+            Proto.T.FS_THUMB -> if (filesOn && !core.link.ble) fs().thumbs(m.optJSONArray("paths"))
+            Proto.T.FS_STAGE -> if (filesOn && !core.link.ble) fs().let { f -> run { core.send(f.stage(m)) } }
             Proto.T.FS_DO -> if (filesOn) fs().let { f -> run { core.send(f.act(m)) } }
             Proto.T.FS_SAVE -> if (filesOn) fs().let { f -> val paths = m.optJSONArray("paths"); run { f.save(paths) } }
             Proto.T.FS_EXPECT -> if (filesOn) fs().expect(m.str("batch", 64), m.str("path", 1000))
@@ -134,7 +137,7 @@ class Hub(core: Core) : Feature(core) {
 
     private fun media(): Media = media ?: Media(this, core).also { media = it }
 
-    private fun fs(): FsBrowse = fs ?: FsBrowse(core).also { fs = it }
+    private fun fs(): FsBrowse = fs ?: FsBrowse(this, core).also { fs = it }
 
     // Starts what's on (with what it needs allowed) and stops what's off. Called again when
     // permissions change: start() does nothing when already running.
@@ -144,7 +147,7 @@ class Hub(core: Core) : Feature(core) {
         if (live && messagesOn) (messages ?: Messages(this, core).also { messages = it }).start() else { messages?.stop(); messages = null }
         if (!(live && mediaOn)) { media?.stop(); media = null }
         watchLibrary(live && mediaOn && backupOn)
-        if (!(live && filesOn)) fs = null
+        if (!(live && filesOn)) { fs?.stop(); fs = null }
         if (!(live && (callsOn || messagesOn || mediaOn || filesOn))) synchronized(this) { io?.shutdownNow(); io = null }
         watchBonds(live && callsOn && btAudio)
     }

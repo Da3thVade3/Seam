@@ -354,7 +354,7 @@
     b.type = 'button';
     b.textContent = label;
     if (cls) b.className = cls;
-    b.addEventListener('pointerdown', (e) => e.preventDefault()); // keep soft keyboard open
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // keep soft keyboard open without blocking horizontal touch scroll
     b.addEventListener('click', () => {
       tick();
       if (Array.isArray(action)) return sendCombo(action);

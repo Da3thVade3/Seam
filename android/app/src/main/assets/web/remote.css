@@ -26,12 +26,13 @@ body.pad { touch-action: manipulation; }
 #kbd::placeholder { color: #7c7c82; }
 #kbd-bar button { flex: none; min-width: 40px; height: 36px; padding: 0 10px; font-size: 16px; border-radius: 10px; background: #26262a; border-color: #38383d; touch-action: manipulation; }
 #kbd-enter { background: var(--accent) !important; border-color: var(--accent) !important; font-weight: 600; }
-#mods { flex: none; display: flex; gap: 5px; }
-#mods button { flex: 1; min-width: 0; height: 38px; padding: 0 4px; font-size: 12.5px; font-weight: 600; border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: manipulation; }
-#mods button.win-tap { flex: 0.85; font-size: 15px; }
-#keys { flex: none; display: flex; gap: 6px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+#mods { flex: none; display: flex; gap: 5px; overflow-x: auto; touch-action: pan-x; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
+#mods::-webkit-scrollbar { display: none; }
+#mods button { flex: 1 0 auto; min-width: 38px; height: 38px; padding: 0 7px; font-size: 12.5px; font-weight: 600; border-radius: 10px; white-space: nowrap; touch-action: pan-x; }
+#mods button.win-tap { flex: 0.85 0 auto; font-size: 15px; }
+#keys { flex: none; display: flex; gap: 6px; overflow-x: auto; touch-action: pan-x; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; }
 #keys::-webkit-scrollbar { display: none; }
-#keys button { flex: none; min-width: 44px; height: 36px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
+#keys button { flex: none; min-width: 44px; height: 36px; padding: 0 10px; font-size: 13px; border-radius: 10px; touch-action: pan-x; }
 #pad { flex: 1; min-height: 76px; border-radius: 16px; background: var(--pad); border: 1px solid var(--line); display: grid; place-items: center; text-align: center; color: #55555a; font-size: 13px; line-height: 1.6; padding: 12px; touch-action: none; }
 #clicks { flex: none; display: flex; gap: 10px; height: 54px; }
 #clicks button { flex: 1; font-size: 15px; }

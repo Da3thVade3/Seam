@@ -36,11 +36,12 @@ const isLoopback = (a) => a === '127.0.0.1' || a === '::1';
 class Wired extends EventEmitter {
   // getName: this computer's name, for a phone that pairs through the cable. hasPhone: whether a
   // phone is paired, so the cable is looked at (adb started) only then; without it, always.
-  constructor({ adb, raw, peer, getId, getName, hasPhone = () => true }) {
+  constructor({ adb, raw, peer, getId, getName, hasPhone = () => true, autoDex = () => true }) {
     super();
-    Object.assign(this, { adb, raw, peer, getId, getName, hasPhone });
+    Object.assign(this, { adb, raw, peer, getId, getName, hasPhone, autoDex });
     this.plugged = new Map(); // USB serial -> {nonce, at, linked}
     this.byDevice = new Map(); // phone deviceId -> USB serial (from phone.wired)
+    this.dexStarted = new Set(); // USB serials where Seam itself turned New Samsung DeX on
     this.asked = new WeakSet(); // sessions (ctx) not on the cable that were asked onto it once
     this.turn = new TurnThread({ port: TURN_PORT });
     this.turnOk = false;
@@ -119,7 +120,8 @@ class Wired extends EventEmitter {
       // system, not adb). Until then no adb server runs.
       const linked = this.peer.all().length > 0;
       const here = linked || (this.hasPhone() && await usbadb.present());
-      const all = !here ? [] : (await this.adb.devices()).filter((d) => isUsb(d.serial));
+      const rawDevs = !here ? [] : await this.adb.devices();
+      const all = rawDevs.filter((d) => isUsb(d.serial));
       this._logDevices(here, all);
       const usb = all.filter((d) => d.state === 'device').map((d) => d.serial);
       for (const s of [...this.plugged.keys()]) {
@@ -127,6 +129,7 @@ class Wired extends EventEmitter {
         this.plugged.delete(s);
         for (const [id, x] of this.byDevice) if (x === s) this.byDevice.delete(id);
         console.log(`[wired] ${s} unplugged`);
+        this._maybeStopDex(s, rawDevs).catch((e) => console.log(`[wired] dex stop: ${e.message}`));
         this.emit('change');
       }
       if (usb.length) await this._relay(); // started for the first phone on the cable, kept from then on
@@ -236,12 +239,42 @@ class Wired extends EventEmitter {
     if (!/Broadcast completed/.test(r.out)) throw new Error(`${serial}: broadcast failed: ${(r.out || r.err || '').trim()}`);
     this.plugged.set(serial, { nonce, at: Date.now(), linked: true });
     console.log(`[wired] asked ${serial} to connect through the cable (broadcast: ${(r.out || '').trim().replace(/\s+/g, ' ').slice(0, 100)})`);
+    this._maybeStartDex(serial).catch((e) => console.log(`[wired] dex start: ${e.message}`));
     setTimeout(() => { // the phone says phone.wired with this nonce once its session is up
       const p = this.plugged.get(serial);
       if (p && p.nonce === nonce && ![...this.byDevice.values()].includes(serial)) {
         console.log(`[wired] ${serial}: no phone.wired from it within 15 s: the app did not connect through the cable (not paired with this computer? an old app without cable support? it must be open or allowed to start in the background)`);
       }
     }, 15000).unref();
+  }
+
+  // Samsung Galaxy tablets (One UI 6+): start New Samsung DeX automatically when plugged in via USB.
+  async _maybeStartDex(serial) {
+    if (!this.autoDex || !this.autoDex()) return;
+    const ch = await this.adb.shell(serial, 'getprop ro.build.characteristics', { timeout: 4000 });
+    if (ch.code || !/tablet/i.test(ch.out || '')) return;
+    const cur = await this.adb.shell(serial, 'settings get system new_dex', { timeout: 4000 });
+    if (cur.code || (cur.out || '').trim() !== '0') return;
+    const r = await this.adb.shell(serial, 'settings put system new_dex 1', { timeout: 4000 });
+    if (!r.code) {
+      this.dexStarted.add(serial);
+      console.log(`[wired] ${serial}: started New Samsung DeX on USB connect`);
+    }
+  }
+
+  // If Seam itself turned New Samsung DeX on when plugged in, cleanly exit it over Wi-Fi ADB on unplug.
+  async _maybeStopDex(usbSerial, allDevs) {
+    if (!this.dexStarted.delete(usbSerial)) return;
+    if (!this.autoDex || !this.autoDex()) return;
+    const others = (allDevs || []).filter((d) => d.state === 'device' && !isUsb(d.serial));
+    for (const d of others) {
+      const sn = await this.adb.shell(d.serial, 'getprop ro.serialno', { timeout: 3000 });
+      if (!sn.code && (sn.out || '').trim() === usbSerial) {
+        const r = await this.adb.shell(d.serial, 'settings put system new_dex 0', { timeout: 4000 });
+        if (!r.code) console.log(`[wired] ${usbSerial}: exited New Samsung DeX on USB unplug (via ${d.serial})`);
+        return;
+      }
+    }
   }
 
   stop() {

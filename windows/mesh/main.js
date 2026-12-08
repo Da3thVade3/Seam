@@ -898,7 +898,8 @@ function startPhone(server, pairing) {
   const adb = new Adb(); // one adb for every phone
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   wired = new Wired({ adb, raw: server, peer: pl, getId: () => device.id, getName: () => device.name,
-    hasPhone: () => pairing.list().some((x) => P.isPhoneOs(x.os)) });
+    hasPhone: () => pairing.list().some((x) => P.isPhoneOs(x.os)),
+    autoDex: () => settings.phone.autoDex !== false });
   pairing.isWired = (nonce) => wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
   pairing.isQr = qrKnows;
   pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use

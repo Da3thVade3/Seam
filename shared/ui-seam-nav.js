@@ -56,6 +56,30 @@
     about: 'settings',
   };
 
+  // Redundant or unused tabs hidden from Seam's sub-tab pill strip.
+  // Deep-links (e.g. Overview › from Home, Debug inside General › Advanced) still open cleanly.
+  const SHED = new Set([
+    'airplay',
+    'web',
+    'mac-pc',
+    'receive',
+    'apps',
+    'deck',
+    'drop',
+    'activity',
+    'iossign',
+    'meshmgr',
+    'biounlock',
+    'debug',
+    'overview',
+    'android-overview',
+    'ios-overview',
+  ]);
+
+  function isShed(id) {
+    return SHED.has(id);
+  }
+
   function sectionOf(def) {
     if (!def) return 'settings';
     if (def.web) return 'screen';
@@ -100,6 +124,8 @@
     function isHidden(v, s) {
       if (!v || v.def.navHidden) return true;
       if (UI.tourPeek === v.def.id) return false;
+      const base = UI.baseOf ? UI.baseOf(v.def) : v.def.id;
+      if (SHED.has(v.def.id) || SHED.has(base)) return true;
       if (UI.webDev) return !v.def.web && !(UI.WEB_KEEP && UI.WEB_KEEP.includes(v.def.id));
       if (v.def.web) return true;
       return !!(s && v.def.hidden && v.def.hidden(s));
@@ -188,5 +214,5 @@
     return { sync, sectionOf, visibleIn, moveFocus };
   }
 
-  window.SeamNav = { create, sectionOf, SECTIONS };
+  window.SeamNav = { create, sectionOf, SECTIONS, SHED, isShed };
 })();

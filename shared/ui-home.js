@@ -201,7 +201,7 @@
         el('div', { class: 'seam-sec-head' }, [el('span', { class: 'seam-sec-title', text: t('Photos & Files') })]),
         el('div', { class: 'seam-jump-list' }, [
           makeJumpRow(t('Photos'), t('Browse & drag photos straight to desktop'), 'media', 'photo', () => go(hasPhone(UI.state) ? 'media' : 'connection')),
-          makeJumpRow(t('File Sharing'), t('Send files or mount shared folders'), 'files', 'files'),
+          makeJumpRow(t('File Sharing'), t('Send files, drag across edge & paste'), 'files', 'files'),
           makeJumpRow(t('Clipboard'), t('Recent synced text & images'), 'clipboard', 'clipboard'),
         ]),
       ]);
@@ -210,7 +210,7 @@
         el('div', { class: 'seam-sec-head' }, [el('span', { class: 'seam-sec-title', text: t('Phone & System') })]),
         el('div', { class: 'seam-jump-list' }, [
           makeJumpRow(t('Notifications & Calls'), t('View alerts, texts & answer calls'), 'notifications', 'bell'),
-          makeJumpRow(t('Login & UAC (Full KVM)'), t('Unlock PC from phone & cross UAC'), 'fullkvm', 'fullkvm'),
+          makeJumpRow(t('Security & Unlock'), t('Lock-screen KVM, UAC & phone unlock'), 'fullkvm', 'fullkvm'),
           makeJumpRow(t('About & Fork Sync'), t('Seam updates, credits & upstream sync'), 'about', 'about'),
         ]),
       ]);

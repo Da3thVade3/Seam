@@ -212,18 +212,20 @@ private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store)?.let { s -
     core.host != null -> listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
     else -> listOf(Tab.Connection, Tab.Screen, Tab.Files, Tab.Clipboard)
 }
-// Overview only while connected (elsewhere, Connection shows); with a phone, only what it can do.
-private fun shown(core: Core, t: Tab) = (t == Tab.Home) || (core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
-    (t != Tab.Deck || (core.host != null && core.deck.offered)) && // the computer has the Deck on
-    if (peerMode(core)) peerShown(core, t) else t != Tab.Overview || core.host != null)
+// Redundant tabs shed in Seam v3.4.0 (Home Control Center already covers Overview & Media controls).
+private val SHED_TABS = setOf(Tab.Deck, Tab.Drop, Tab.Activity, Tab.Media, Tab.Overview)
 
-// Seam Option A: 5 top-level destinations grouping all existing pages cleanly.
+// Overview only while connected (elsewhere, Connection shows); with a phone, only what it can do.
+private fun shown(core: Core, t: Tab) = (t == Tab.Home) || (t !in SHED_TABS && core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
+    if (peerMode(core)) peerShown(core, t) else true)
+
+// Seam Option A: 5 streamlined top-level destinations with redundant features shed.
 private enum class SeamSection(val title: String, val icon: ImageVector, val colors: List<Color>, val tabs: List<Tab>) {
     Home("Home", Ico.overview, grad(0xFF5AC8FA, 0xFF0A84FF), listOf(Tab.Home)),
-    Screen("Screen", Ico.display, grad(0xFF64D2FF, 0xFF0A84FF), listOf(Tab.Screen, Tab.Sound, Tab.Cursor, Tab.Keyboard, Tab.Remote, Tab.Deck, Tab.Media, Tab.Camera)),
-    Files("Files", Ico.files, grad(0xFF32D74B, 0xFF00C7BE), listOf(Tab.Photos, Tab.Files, Tab.FileAccess, Tab.Drop, Tab.Clipboard, Tab.Rezume, Tab.Activity)),
+    Screen("Screen", Ico.display, grad(0xFF64D2FF, 0xFF0A84FF), listOf(Tab.Screen, Tab.Sound, Tab.Cursor, Tab.Keyboard, Tab.Remote, Tab.Camera)),
+    Files("Files", Ico.files, grad(0xFF32D74B, 0xFF00C7BE), listOf(Tab.Photos, Tab.Files, Tab.FileAccess, Tab.Clipboard, Tab.Rezume)),
     Phone("Phone", Ico.bell, grad(0xFFFF6482, 0xFFFF375F), listOf(Tab.Calls, Tab.Messages, Tab.Notifications)),
-    Settings("Settings", Ico.general, grad(0xFF98989D, 0xFF636366), listOf(Tab.Overview, Tab.Connection, Tab.General, Tab.About)),
+    Settings("Settings", Ico.general, grad(0xFF98989D, 0xFF636366), listOf(Tab.Connection, Tab.General, Tab.About)),
 }
 
 private fun sectionOf(t: Tab): SeamSection =

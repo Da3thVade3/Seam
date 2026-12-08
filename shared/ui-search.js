@@ -12,13 +12,22 @@
 
   // The pages in the sidebar now (their names as shown), and the entries for this app.
   function entries() {
-    const ids = new Set(UI.tabs.map((d) => d.id).concat(UI.tabs.map((d) => UI.baseOf(d))));
+    const shed = (id) => !!(window.SeamNav && window.SeamNav.isShed && window.SeamNav.isShed(id));
+    const ids = new Set(UI.tabs.map((d) => d.id).concat(UI.tabs.map((d) => UI.baseOf(d))).filter((id) => !shed(id)));
     const app = mac ? 'mac' : 'windows';
     const names = {};
     const web = new Set(UI.tabs.filter((d) => d.web).map((d) => UI.baseOf(d))); // a web device's own pages
     for (const b of document.querySelectorAll('#nav .nav-item[data-base]')) {
       const l = b.querySelector('.label');
-      if (l && !names[b.dataset.base] && !web.has(b.dataset.base)) names[b.dataset.base] = l.textContent;
+      if (l && !names[b.dataset.base] && !web.has(b.dataset.base) && !shed(b.dataset.base)) names[b.dataset.base] = l.textContent;
+    }
+    // SeamNav renders 5 section tabs instead of flat [data-base] items: populate names from UI.tabs.
+    if (!Object.keys(names).length) {
+      for (const d of UI.tabs) {
+        const base = UI.baseOf(d);
+        if (d.navHidden || d.web || web.has(base) || shed(d.id) || shed(base)) continue;
+        if (!names[base]) names[base] = t(d.title);
+      }
     }
     const pages = Object.entries(names).map(([id, name]) => ({ t: name, k: id, id, isPage: true }));
     const feats = S.forApp(app).filter((e) => ids.has(e.id)).map((e) => ({ ...e, pageTitle: names[e.id] || '' }));

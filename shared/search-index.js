@@ -15,6 +15,7 @@
 // Each page on each app: the computers' tab ids (a Windows or Linux one where it differs), the
 // Android app's Tab names, the iPhone app's Page cases.
 const PAGES = {
+  home: { win: 'home', android: 'Home' },
   overview: { desk: 'overview', android: 'Overview', ios: 'overview' },
   connection: { desk: 'connection', android: 'Connection', ios: 'connection' },
   calls: { desk: 'calls', android: 'Calls' },
@@ -53,19 +54,21 @@ const PAGES = {
 };
 
 const ENTRIES = [
+  // Seam features
+  { t: 'Antigravity Live', page: 'home', on: 'windows android', k: 'agent live, antigravity, approval, biometric approve, progress, island, steps' },
+  { t: 'Native Android mouse (UHID)', page: 'mirror', on: 'windows', dir: 'p2c', k: 'uhid, native mouse, android cursor, right click, scroll wheel, dex' },
+  { t: 'Start New Samsung DeX on USB', page: 'mirror', on: 'windows', dir: 'p2c', k: 'samsung dex, new dex, tablet usb, auto dex, one ui home' },
+  { t: 'Security & Unlock', page: 'fullkvm', on: 'windows', k: 'login, uac, phone unlock, fingerprint, face id, lock screen, full kvm' },
   // Sound
   { t: 'Play the computer’s sound on the phone', page: 'audio', dir: 'c2p', k: 'share pc audio to phone, computer sound on phone, listen to laptop on mobile, speaker, music, stream audio, headphones' },
   { t: 'Play the phone’s sound on the computer', page: 'audio', dir: 'p2c', k: 'phone audio on pc, mobile sound on computer, share phone audio, music from phone, speakers' },
   { t: 'Hear one computer on the other', page: 'audio', on: 'desk', k: 'share audio, computer sound, other computer, pc to mac, mac to pc' },
   { t: 'Use the phone as a microphone', page: 'audio', dir: 'p2c', k: 'phone mic on pc, share mic, microphone, voice, talk, call' },
-  { t: 'Switch the computer’s sound output', page: 'deck', k: 'audio output, speakers, headphones, change output, default device' },
   // Screens
   { t: 'See the phone’s screen on the computer', page: 'mirror', dir: 'p2c', k: 'mirror phone, phone screen on pc, cast phone, share phone screen, scrcpy, control phone' },
   { t: 'Open phone apps on the computer', page: 'phoneapps', dir: 'p2c', k: 'phone apps on pc, android apps, run app, window' },
   { t: 'See the computer’s screen on the phone', page: 'viewpc', dir: 'c2p', k: 'view pc, remote desktop, computer screen on phone, control computer, vnc, share screen' },
   { t: 'Use this computer as a second screen', page: 'sharescreen', on: 'desk', k: 'share screen, extend display, second monitor, extra display, see my screen on other computer' },
-  { t: 'See the other computer’s screen here', page: 'receivescreen', on: 'desk', k: 'receive screen, view other computer, remote desktop, window' },
-  { t: 'Apps from the other computer', page: 'apps', on: 'desk', k: 'open app, other computer apps, window, run app remotely' },
   // Input
   { t: 'One mouse and keyboard for both computers', page: 'cursor', on: 'desk', k: 'share mouse, cursor, pointer, move between computers, edges, kvm, synergy, barrier' },
   { t: 'Cursor portals', page: 'cursor', on: 'desk', k: 'portal, edge, jump, teleport, monitor edge, display edge, cross to other computer, hold key' },
@@ -74,9 +77,6 @@ const ENTRIES = [
   { t: 'Air mouse', page: 'remote', dir: 'p2c', k: 'gyro, point phone, motion, wave, laser, pointer' },
   { t: 'Present slides', page: 'remote', dir: 'p2c', k: 'presentation, slides, powerpoint, keynote, clicker, laser pointer, next slide' },
   { t: 'Gamepad', page: 'remote', dir: 'p2c', k: 'game controller, joystick, play games, xbox' },
-  { t: 'Deck: buttons on the phone for the computer', page: 'deck', dir: 'p2c', k: 'stream deck, macro, shortcuts, buttons, tiles, launcher, hotkeys' },
-  { t: 'Open the Deck', page: 'deck', on: 'android ios', k: 'deck full screen, stream deck, buttons' },
-  { t: 'Snap windows from the phone', page: 'deck', dir: 'p2c', k: 'window layout, tile windows, arrange windows, split screen, snap' },
   // Sharing
   { t: 'Shared clipboard', page: 'clipboard', k: 'copy paste, copy on phone paste on pc, universal clipboard, clipboard sync' },
   { t: 'Clipboard history', page: 'clipboard', k: 'copied before, recent copies, paste history, past clips' },
@@ -85,10 +85,8 @@ const ENTRIES = [
   { t: 'Phone battery alerts', page: 'notifications', on: 'desk', k: 'low battery, fully charged, charging, battery level' },
   { t: 'Computer notifications on the phone', page: 'notifications', dir: 'c2p', k: 'pc notifications on phone, alerts' },
   { t: 'Notification history', page: 'notifications', k: 'past notifications, missed, old alerts, history' },
-  { t: 'Activity', page: 'activity', k: 'activity timeline, recent activity, what happened, newest first' },
   { t: 'Send files', page: 'files', k: 'send file, transfer, share file, airdrop, drag and drop, upload, photos to pc' },
   { t: 'Received files', page: 'files', k: 'downloads, where are files, received folder, save to' },
-  { t: 'Message all your devices', page: 'drop', k: 'drop, chat, group chat, message, send text, send link, note to self, pictures, conversation, every device' },
   { t: 'Browse the phone’s storage', page: 'phonefiles', dir: 'p2c', k: 'phone files, file manager, storage, copy from phone, sd card' },
   { t: 'The phone as a drive', page: 'mount', dir: 'p2c', k: 'mount phone, finder, explorer, drive, disk' },
   { t: 'Phone photos on the computer', page: 'photos', dir: 'p2c', k: 'gallery, pictures, videos, copy photos' },
@@ -97,12 +95,9 @@ const ENTRIES = [
   { t: 'Use the computer’s camera on the phone', page: 'camera', dir: 'c2p', k: 'pc camera on phone, webcam' },
   { t: 'Calls on the computer', page: 'calls', dir: 'p2c', k: 'answer calls on pc, phone calls, dial, ringing' },
   { t: 'Text messages on the computer', page: 'messages', dir: 'p2c', k: 'sms, texts, whatsapp, chat, send message' },
-  { t: 'What’s playing on the computer', page: 'nowplaying', dir: 'c2p', k: 'media controls, play pause, music, spotify, volume, next track' },
   { t: 'Pick up where you left off', page: 'rezume', k: 'rezume, continue, handoff, resume, tabs, documents' },
   { t: 'A shell on the other computer', page: 'terminal', on: 'desk', k: 'terminal, ssh, command line, shell, console' },
   { t: 'Several devices at once', page: 'multi', on: 'desk', k: 'multi device, mesh, three computers, many phones' },
-  { t: 'Seam Web for any browser', page: 'web', on: 'desk', k: 'iphone browser, ipad, web client, no app' },
-  { t: 'AirPlay to this computer', page: 'airplay', k: 'airplay receiver, cast, smb, files app, iphone' },
   { t: 'Shortcuts on the Overview', page: 'overview', k: 'quick actions, tiles, home buttons, add shortcut, rows' },
   { t: 'Shortcuts app actions', page: 'shortcuts', on: 'ios', k: 'siri, automation, shortcuts app' },
   // Connection
@@ -117,7 +112,6 @@ const ENTRIES = [
   { t: 'Biometric unlock', page: 'fullkvm', on: 'desk', k: 'unlock this computer with phone, fingerprint, face id, windows hello, touch id, lock screen, login, allow phones, allow computers' },
   { t: 'Unlock other computers', page: 'overview', on: 'desk', k: 'unlock pc with touch id, windows hello, unlock other computer, lock screen' },
   { t: 'Mesh managers', page: 'multi', on: 'desk', k: 'mesh manager, admin, permissions, who manages, manage computers, unlock permission' },
-  { t: 'Mesh manager', page: 'meshmgr', on: 'desk', k: 'manage the mesh, wake, lock, restart, shut down other computers, pairings' },
   { t: 'Language', page: 'general', k: 'language, translate, english, russian, turkish, chinese, portuguese' },
   { t: 'Dark mode', page: 'general', k: 'theme, appearance, light, dark, look' },
   { t: 'Accent colour', page: 'general', k: 'color, accent, tint, look, appearance' },

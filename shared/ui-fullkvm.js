@@ -37,7 +37,7 @@
       const pill = document.createElement('span');
       pill.className = 'pro-pill';
       pill.textContent = 'PRO';
-      pill.title = t('TwinDesk Professional (free): Login & UAC, Phone unlock and mesh managers');
+      pill.title = t('Seam Full KVM: Login & UAC and Phone unlock');
       name.append(pill);
     }
   }
@@ -72,10 +72,10 @@
   function offerPro(page) {
     if (api || offered || !page || page.hidden || document.querySelector('.pro-offer')) return;
     offered = true;
-    dialog('pro-offer', t('Upgrade to TwinDesk Professional (free)'),
-      t('TwinDesk Professional is free and open source, like every edition. It adds Login & UAC (the mouse and keyboard on the lock screen, admin prompts and the login screen), Phone unlock and mesh managers.'),
-      t('No account and nothing to pay. Install it over this TwinDesk: your pairings and settings stay.'),
-      [[t('Not now'), '', () => {}], [t('Get TwinDesk Professional (free)'), 'primary', getPro]], 'PRO');
+    dialog('pro-offer', t('Upgrade to Seam Full KVM (free)'),
+      t('Seam Full KVM adds Login & UAC (mouse and keyboard on the lock screen, admin prompts and the login screen) and Phone unlock.'),
+      t('No account and nothing to pay. Install it over this Seam: your pairings and settings stay.'),
+      [[t('Not now'), '', () => {}], [t('Get Seam Full KVM'), 'primary', getPro]], 'PRO');
   }
   function watchOffer(page) {
     if (api || !page) return;
@@ -84,10 +84,10 @@
   }
 
   // The standard build's card at the top of each page.
-  const onlyCard = (what) => UI.card(t('Only in TwinDesk Professional (free)'), [
-    UI.row(t('This edition of TwinDesk doesn’t include {what}', { what }),
-      t('It needs a system service that the standard edition leaves out. Download TwinDesk Professional (free) to use it; your pairings and settings stay as they are.'),
-      [UI.button(t('Get TwinDesk Professional (free)'), getPro, 'small')]),
+  const onlyCard = (what) => UI.card(t('Only in Seam Full KVM'), [
+    UI.row(t('This build of Seam doesn’t include {what}', { what }),
+      t('It needs a system service that the standard build leaves out. Install Seam Full KVM to use it; your pairings and settings stay as they are.'),
+      [UI.button(t('Get Seam Full KVM'), getPro, 'small')]),
   ]);
 
   // The unlock service's state and its calls, for both pages. call(fn) runs one change and redraws.
@@ -154,16 +154,16 @@
     return m;
   }
 
-  // ---- Login & UAC ----
+  // ---- Security & Unlock (unified Login & UAC + Phone unlock) ----
   UI.tab({
     id: 'fullkvm',
     order: 96,
-    bottom: true, // with Phone unlock, Multi-device, General and About: not one of the pages Arrange moves (shared/ui-arrange.js)
-    for: ['computer', 'android', 'ios'], // this computer's own; also needed when a phone/tablet is connected (Phone unlock opens this page)
-    icon: 'fullkvm', // the icon sets (windows/ and linux/ui-kit.js, mac/control.js)
-    title: TITLE,
+    bottom: true,
+    for: ['computer', 'android', 'ios'],
+    icon: 'fullkvm',
+    title: 'Security & Unlock',
     color: COLOR,
-    desc: 'The mouse and keyboard on the lock screen, admin prompts and the login screen.',
+    desc: 'Lock-screen mouse/keyboard, UAC prompts, and fingerprint / Face ID unlock.',
     build(body, page) {
       let busy = false;
       let asked = 0;
@@ -180,8 +180,35 @@
       const err = UI.note('warn', '');
       const warn = UI.note('info', '');
 
-      // Remote unlock: computers that unlock this one. One-to-one: Allow other devices; Multi-device: the mesh
-      // managers that asked to unlock it (Accept, Decline) and those accepted (Revoke).
+      // Phone unlock (merged right into Security & Unlock so everything lives on one Settings pill)
+      const phoneSw = UI.switch((on) => (on ? risk(t('Turn on Phone unlock?'), [
+        t('A phone you add here can open this computer’s lock screen and sign in without the password. Whoever can unlock that phone with a fingerprint or Face ID can then open this computer.'),
+        t('Add only phones you own and keep locked. A phone unlocks only the computer it’s connected to.'),
+      ], () => m.allow('unlockPhones', true), () => phoneSw.set(false)) : m.allow('unlockPhones', false)), { label: t('Phone unlock') });
+      const phoneRow = UI.row(t('Phone unlock'), t('Unlock this computer with the phone’s fingerprint or Face ID'), [phoneSw]);
+      const phoneHow = win ? UI.segmented([
+        { value: 'default', label: t('Default sign-in option') },
+        { value: 'menu', label: t('In Sign-in options') },
+      ], (v) => m.call(api && api.unlockAsk && (() => api.unlockAsk(v === 'default')))) : null;
+      const phoneAskSw = win ? null : UI.switch((on) => m.call(api && api.unlockAsk && (() => api.unlockAsk(on))), { label: t('Ask the phone when the lock screen opens') });
+      const phoneAskRow = win
+        ? UI.row(t('On the lock screen'), '', [phoneHow])
+        : UI.row(t('Ask the phone when the lock screen opens'), t('Waking the lock or login screen asks the phone by itself. Off: unlock from the phone'), [phoneAskSw]);
+      const phones = m.addRow('phone');
+      const phoneNeedNote = UI.note('info', '');
+      const phoneInfoNote = UI.note('info', '');
+      const phoneCard = UI.card(t('Phone unlock'), [phoneNeedNote, phoneRow, phoneAskRow, ...phones.els, phoneInfoNote]);
+      if (!api) {
+        phoneSw.disable(true);
+        phoneAskRow.hidden = true;
+        for (const e of phones.els) e.hidden = true;
+      }
+      phoneInfoNote.set(win
+        ? t('The lock screen and the login screen wait for the phone, and your password still works. Windows signs in with your password, so the service keeps it where only the system can read it. If you change your password, add the phone again.')
+        : t('The lock screen unlocks from the phone, and the login screen asks the phone first; your password still works. Signed in this way, the keyring stays locked until you type your password.'));
+      phoneInfoNote.hidden = true;
+
+      // Remote unlock: computers that unlock this one.
       const allowSw = UI.switch((on) => (on ? risk(t('Allow other devices to unlock this computer?'), [
         t('Whoever can sign in on an added computer with Touch ID, Windows Hello or its PIN can then open this computer’s lock screen without its password.'),
         t('Off by default. Turn it off any time.'),
@@ -222,11 +249,12 @@
 
       watchOffer(page);
       body.append(
-        ...(api ? [] : [onlyCard(t(TITLE))]),
+        ...(api ? [] : [onlyCard(t('Security & Unlock'))]),
         UI.card(t(TITLE), [modeRow, statusRow, err]),
+        phoneCard,
         remoteCard,
         UI.card(t('What each one does'), [
-          UI.row(t('Off'), t('As in TwinDesk: the pointer stops at the lock screen, admin prompts and windows run as administrator'), []),
+          UI.row(t('Off'), t('The pointer stops at the lock screen, admin prompts and windows run as administrator'), []),
           UI.row(t('Signed in'), t('A system service carries the mouse and keyboard to the lock screen, admin prompts (UAC, polkit), Ctrl+Alt+Del and windows run as administrator, while someone is signed in'), []),
           UI.row(t('Always'), t('Also the login screen, after a restart or sign-out: the service keeps this computer in the mesh with a copy of its pairings, so the others can sign in on it'), []),
         ]),
@@ -246,9 +274,10 @@
         if (!st) return;
         seg.set(st.mode);
         if (!api) {
-          modeRow.setHint(t('Only in TwinDesk Professional (free)'));
-          statusRow.setHint(t('Not in this edition'));
-          allowRow.setHint(t('Only in TwinDesk Professional (free)'));
+          modeRow.setHint(t('Only in Seam Full KVM'));
+          statusRow.setHint(t('Not in this build'));
+          allowRow.setHint(t('Only in Seam Full KVM'));
+          phoneNeedNote.set('');
           return;
         }
         modeRow.setHint(t(HINT[st.mode] || ''));
@@ -261,9 +290,31 @@
         }
         statusRow.setHint(parts.join(', '));
         err.set(st.error ? t(st.error) : '');
-        // Remote unlock needs the service.
+        // Phone unlock + Remote unlock both use the service above.
         const u = m.ust;
         const svcOn = st.mode !== 'off' && !!u;
+
+        phoneNeedNote.set(svcOn ? '' : t('Choose Signed in or Always above first to enable Phone unlock.'));
+        phoneRow.hidden = !svcOn;
+        const phoneOn = svcOn && !!u.enabled && !!u.allowPhones;
+        phoneAskRow.hidden = !phoneOn;
+        for (const e of phones.els) e.hidden = !phoneOn;
+        phoneInfoNote.hidden = !phoneOn;
+        if (svcOn) {
+          phoneSw.set(phoneOn);
+          phoneSw.disable(m.busy);
+          const asks = u.asks !== false;
+          if (phoneHow) {
+            phoneHow.set(asks ? 'default' : 'menu');
+            for (const b of phoneHow.el.querySelectorAll('button')) b.disabled = m.busy;
+            phoneAskRow.setHint(asks ? t('Seam’s tile is chosen first and asks the phone at once') : t('Pick Seam under Sign-in options, then it asks the phone. The phone’s Unlock button works either way'));
+          } else if (phoneAskSw) {
+            phoneAskSw.set(asks);
+            phoneAskSw.disable(m.busy);
+          }
+          if (phoneOn) phones.paint(u);
+        }
+
         remoteNote.set(svcOn ? '' : t('Choose Signed in or Always above first: the service carries the unlock.'));
         const mesh = !!(u && u.mesh);
         allowRow.hidden = !svcOn || mesh;
@@ -291,94 +342,29 @@
         if (!api) return;
         if (m.ust && m.ust.mesh) paintMgr(m.ust); // the asks come with the window's state
         const now = Date.now();
-        if (now - asked > 2000 && !busy && !(page && page.hidden)) { asked = now; m.refresh(); } // the service's state isn't pushed: asked now and then
+        if (now - asked > 2000 && !busy && !(page && page.hidden)) { asked = now; m.refresh(); }
       };
     },
   });
 
-  // ---- Phone unlock ----
+  // ---- Legacy Phone unlock route (hidden from nav; redirects to unified Security & Unlock) ----
   UI.tab({
     id: 'biounlock',
     order: 97,
     bottom: true,
-    for: ['computer', 'android', 'ios'], // always reachable on this computer (even before a phone connects; a TV can't)
+    navHidden: true,
+    for: ['computer', 'android', 'ios'],
     icon: 'biounlock',
     title: 'Phone unlock',
     color: PHONE_COLOR,
-    desc: 'Unlock and sign in to this computer with the phone’s fingerprint or Face ID.',
+    desc: 'Merged into Security & Unlock.',
     build(body, page) {
-      let asked = 0;
-      const m = unlockModel(() => show());
-      const onSw = UI.switch((on) => (on ? risk(t('Turn on Phone unlock?'), [
-        t('A phone you add here can open this computer’s lock screen and sign in without the password. Whoever can unlock that phone with a fingerprint or Face ID can then open this computer.'),
-        t('Add only phones you own and keep locked. A phone unlocks only the computer it’s connected to.'),
-      ], () => m.allow('unlockPhones', true), () => onSw.set(false)) : m.allow('unlockPhones', false)), { label: t('Phone unlock') });
-      const onRow = UI.row(t('Phone unlock'), t('Unlock this computer with the phone’s fingerprint or Face ID'), [onSw]);
-      // Windows: TwinDesk's tile the default sign-in option (it asks the phone at once), or one picked from
-      // Sign-in options (then it asks). Linux: the lock screen asks the phone at once, or waits for its Unlock.
-      const how = win ? UI.segmented([
-        { value: 'default', label: t('Default sign-in option') },
-        { value: 'menu', label: t('In Sign-in options') },
-      ], (v) => m.call(api && api.unlockAsk && (() => api.unlockAsk(v === 'default')))) : null;
-      const askSw = win ? null : UI.switch((on) => m.call(api && api.unlockAsk && (() => api.unlockAsk(on))), { label: t('Ask the phone when the lock screen opens') });
-      const askRow = win
-        ? UI.row(t('On the lock screen'), '', [how])
-        : UI.row(t('Ask the phone when the lock screen opens'), t('Waking the lock or login screen asks the phone by itself. Off: unlock from the phone'), [askSw]);
-      const phones = m.addRow('phone');
-      const uNote = UI.note('info', '');
-      const mainCard = UI.card(t('Phone unlock'), [onRow, askRow]);
-      const devCard = UI.card(t('Phones'), phones.els);
-      // Professional, but Login & UAC is off: its service carries the unlock.
-      const needCard = UI.card(t('Needs {page}', { page: t(TITLE) }), [
-        UI.row(t('Turn on {page} first', { page: t(TITLE) }), t('Phone unlock works through its system service: choose Signed in or Always there.'),
-          [UI.button(t('Open {page}', { page: t(TITLE) }), () => UI.go('fullkvm'), 'small primary')]),
-      ]);
-      if (!api) {
-        onSw.disable(true);
-        askRow.hidden = true;
-      }
-      needCard.hidden = true;
-      devCard.hidden = true;
-      uNote.hidden = true;
-
-      watchOffer(page);
-      body.append(...(api ? [] : [onlyCard(t('Phone unlock'))]), needCard, mainCard, devCard, uNote);
-      uNote.set(win
-        ? t('The lock screen and the login screen wait for the phone, and your password still works. Windows signs in with your password, so the service keeps it where only the system can read it. If you change your password, add the phone again.')
-        : t('The lock screen unlocks from the phone, and the login screen asks the phone first; your password still works. Signed in this way, the keyring stays locked until you type your password.'));
-
-      function show() {
-        if (!api) return;
-        const st = m.st;
-        const u = m.ust;
-        const svcOn = !!(st && st.mode !== 'off');
-        needCard.hidden = !st || svcOn;
-        mainCard.hidden = !svcOn;
-        const on = svcOn && !!u && !!u.enabled && !!u.allowPhones;
-        devCard.hidden = !on;
-        uNote.hidden = !on;
-        askRow.hidden = !on;
-        if (!svcOn || !u) return;
-        onSw.set(!!u.enabled && !!u.allowPhones);
-        onSw.disable(m.busy);
-        const asks = u.asks !== false;
-        if (how) {
-          how.set(asks ? 'default' : 'menu');
-          for (const b of how.el.querySelectorAll('button')) b.disabled = m.busy;
-          askRow.setHint(asks ? t('TwinDesk’s tile is chosen first and asks the phone at once') : t('Pick TwinDesk under Sign-in options, then it asks the phone. The phone’s Unlock button works either way'));
-        } else {
-          askSw.set(asks);
-          askSw.disable(m.busy);
-        }
-        if (on) phones.paint(u);
-      }
-
-      m.refresh();
-      return () => {
-        if (!api || (page && page.hidden)) return;
-        const now = Date.now();
-        if (now - asked > 2000 && !m.busy) { asked = now; m.refresh(); }
-      };
+      UI.onShown(page, (shown) => { if (shown) UI.go('fullkvm'); });
+      body.append(UI.card(t('Phone unlock'), [
+        UI.row(t('Moved to Security & Unlock'), t('Login & UAC and Phone unlock now live together in one page.'), [
+          UI.button(t('Open Security & Unlock'), () => UI.go('fullkvm'), 'small primary'),
+        ]),
+      ]));
     },
   });
 })();

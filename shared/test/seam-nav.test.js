@@ -201,14 +201,16 @@ assert.strictEqual(subEl.children.length, 3, 'Screen & Input has 3 visible sub-t
 const settingsState = navEl.children[4].children[0].children[2];
 assert.strictEqual(settingsState.textContent, '1', 'Settings bucket surfaces About update badge');
 
-// 5. Verify Android MainActivity.kt SeamSection covers 100% of Tab.entries
+// 5. Verify Android MainActivity.kt SeamSection + SHED_TABS cover 100% of Tab.entries
 const kt = fs.readFileSync(path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'twindesk', 'android', 'MainActivity.kt'), 'utf8');
 const tabEnum = kt.match(/private enum class Tab\([^\)]*\)\s*\{([\s\S]*?)\n\}/)[1];
 const tabNames = [...tabEnum.matchAll(/^\s*([A-Z][A-Za-z0-9]+)\(/gm)].map((m) => m[1]);
 const secEnum = kt.match(/private enum class SeamSection\([^\)]*\)\s*\{([\s\S]*?)\n\}/)[1];
 const secTabs = new Set([...secEnum.matchAll(/Tab\.([A-Z][A-Za-z0-9]+)/g)].map((m) => m[1]));
+const shedLine = kt.match(/private val SHED_TABS = setOf\(([^\)]+)\)/);
+const shedTabs = new Set(shedLine ? [...shedLine[1].matchAll(/Tab\.([A-Z][A-Za-z0-9]+)/g)].map((m) => m[1]) : []);
 for (const name of tabNames) {
-  assert.ok(secTabs.has(name), `Android Tab.${name} is missing from SeamSection!`);
+  assert.ok(secTabs.has(name) || shedTabs.has(name), `Android Tab.${name} is missing from SeamSection and SHED_TABS!`);
 }
 
-console.log(`seam-nav: all passed (${usedIcons.length} icon checks, ${tabNames.length} Android tabs covered, 5 desktop buckets verified)`);
+console.log(`seam-nav: all passed (${usedIcons.length} icon checks, ${secTabs.size} active + ${shedTabs.size} shed Android tabs covered, 5 desktop buckets verified)`);

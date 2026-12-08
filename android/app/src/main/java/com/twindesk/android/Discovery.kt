@@ -27,8 +27,10 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
-// Screen off: two beacons per DEVICE_STALE_MS, so a computer keeps listing us while we're awake.
-private const val BEACON_SCREEN_OFF_MS = 5000L
+// Screen off: slow beacons when disconnected (20s), skip completely when already connected (60s poll;
+// ACTION_SCREEN_ON sends an instant beacon+probe when waking). Cuts background Wi-Fi wakeups by ~95%.
+private const val BEACON_SCREEN_OFF_MS = 20000L
+private const val BEACON_CONNECTED_OFF_MS = 60000L
 // A packet's handling that takes this long is stuck: its stack goes to the log, and a new worker
 // takes the packets after it.
 private const val STUCK_MS = 5000L
@@ -51,6 +53,7 @@ class Discovery(
     private val self: () -> JSONObject, // {id, name}
     private val onChange: () -> Unit,
     private val onInvite: (Found) -> Unit,
+    private val isConnected: () -> Boolean = { false },
 ) {
     val found = ConcurrentHashMap<String, Found>()
     // Other phones with TwinDesk (their beacon's `ap`, Peer.kt): port is their phone server's, 0 while
@@ -119,9 +122,17 @@ class Discovery(
         thread(name = "td-discovery", isDaemon = true) { receiveLoop() }
         thread(name = "td-beacon", isDaemon = true) {
             while (running) {
-                beacon()
-                prune()
-                Thread.sleep(if (screenOn) Proto.BEACON_MS else BEACON_SCREEN_OFF_MS)
+                val connected = isConnected()
+                if (screenOn || !connected) {
+                    beacon()
+                    prune()
+                }
+                val delay = when {
+                    screenOn -> Proto.BEACON_MS
+                    connected -> BEACON_CONNECTED_OFF_MS
+                    else -> BEACON_SCREEN_OFF_MS
+                }
+                Thread.sleep(delay)
             }
         }
     }

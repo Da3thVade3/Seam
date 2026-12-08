@@ -132,14 +132,27 @@ test('PhoneHub copyFile puts staged or mounted files on Windows clipboard with z
   fs.rmSync(tmpMount, { recursive: true, force: true });
 });
 
-test('Version bumped to 3.4.1.1 on Windows and 3.4.1 on Android', () => {
+test('Android battery optimizations pause screen-off beacons, BLE scans, and passive 1s pings', () => {
+  const disc = fs.readFileSync(path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'twindesk', 'android', 'Discovery.kt'), 'utf8');
+  assert.ok(disc.includes('BEACON_SCREEN_OFF_MS = 20000L'));
+  assert.ok(disc.includes('BEACON_CONNECTED_OFF_MS = 60000L'));
+  assert.ok(disc.includes('if (screenOn || !connected)'));
+
+  const core = fs.readFileSync(path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'twindesk', 'android', 'Core.kt'), 'utf8');
+  assert.ok(!core.includes('agent.active || agent.pending != null'), 'passive agent.active must not keep 1s pings running');
+  assert.ok(core.includes('agent.pending != null'));
+  assert.ok(core.includes('(screenOn || link.ble)'), 'BLE scanning pauses while screen is off');
+  assert.ok(core.includes('screenOn && !link.connected'), 'BLE advertising pauses while screen is off');
+});
+
+test('Version bumped to 3.4.1.2 across Windows, Android, and Android TV', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'windows', 'package.json'), 'utf8'));
   assert.equal(pkg.version, '3.4.1');
-  assert.equal(pkg.displayVersion, '3.4.1.1');
+  assert.equal(pkg.displayVersion, '3.4.1.2');
   const ag = fs.readFileSync(path.join(ROOT, 'android', 'app', 'build.gradle.kts'), 'utf8');
-  assert.ok(ag.includes('versionCode = 30401'));
-  assert.ok(ag.includes('versionName = "3.4.1"'));
+  assert.ok(ag.includes('versionCode = 30402'));
+  assert.ok(ag.includes('versionName = "3.4.1.2"'));
   const tv = fs.readFileSync(path.join(ROOT, 'android-tv', 'app', 'build.gradle.kts'), 'utf8');
-  assert.ok(tv.includes('versionCode = 30401'));
-  assert.ok(tv.includes('versionName = "3.4.1"'));
+  assert.ok(tv.includes('versionCode = 30402'));
+  assert.ok(tv.includes('versionName = "3.4.1.2"'));
 });

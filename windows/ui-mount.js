@@ -45,7 +45,7 @@ UI.tab({
       mountBtn.disabled = !!d.busy;
       showBtn.hidden = unmountBtn.hidden = !d.mounted;
       unmountBtn.disabled = !!d.busy;
-      driveRow.setHint(d.message ? I18n.t(d.message) : (d.mounted ? I18n.t('As a drive in This PC{drive}, {connection}.', { drive: /^[A-Z]:$/.test(d.mounted) ? ' (' + d.mounted + ')' : '', connection: d.via === 'usb' ? I18n.t('through the cable') : I18n.t('over wireless debugging') })
+      driveRow.setHint(d.message ? I18n.t(d.message) : (d.mounted ? I18n.t('As a drive in This PC{drive}, {connection}. Note: Windows always displays your C: drive’s capacity on WebDAV drives — your phone’s storage is untouched.', { drive: /^[A-Z]:$/.test(d.mounted) ? ' (' + d.mounted + ')' : '', connection: d.via === 'usb' ? I18n.t('through the cable') : I18n.t('over wireless debugging') })
         : I18n.t('Plug the phone in with USB debugging on, or connect it with wireless debugging, then Mount.')));
     };
   },

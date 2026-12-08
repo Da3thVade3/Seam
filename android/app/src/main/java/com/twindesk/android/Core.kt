@@ -31,7 +31,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val bg = Executors.newScheduledThreadPool(2) { r -> Thread(r, "td-core").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
 
-    val discovery = Discovery(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName) }, ::changed, ::onInvite)
+    val discovery = Discovery(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName) }, ::changed, ::onInvite, { link.connected })
     val link = Link(store, this)
     // Computers that aren't on this phone's network, through Bluetooth (Ble.kt).
     val ble = Ble(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName).put("os", Proto.OS) },
@@ -146,19 +146,19 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (started || store.flag("exited", false)) return
         started = true
         discovery.start()
-        bg.scheduleWithFixedDelay({ runCatching { returnTick() }.onFailure { Log.e("TwinDesk", "reconnect", it) } }, 3, 3, TimeUnit.SECONDS)
+        bg.scheduleWithFixedDelay({ runCatching { returnTick() }.onFailure { Log.e("TwinDesk", "reconnect", it) } }, 5, 10, TimeUnit.SECONDS)
         runCatching { peer.start() }.onFailure { Log.e("TwinDesk", "peer", it) }
         Notify.channels(ctx)
         updates.start()
         if (store.flag("remote.btpad", false)) btPad.start()
         runCatching { bank.start() }.onFailure { Log.e("TwinDesk", "bank", it) }
-        bg.scheduleWithFixedDelay({ runCatching { bleTick() }.onFailure { Log.e("TwinDesk", "ble", it) } }, 2, 2, TimeUnit.SECONDS)
+        bg.scheduleWithFixedDelay({ runCatching { bleTick() }.onFailure { Log.e("TwinDesk", "ble", it) } }, 2, 8, TimeUnit.SECONDS)
         // Quiet links (Link.kt, shared/quiet.js, #143): what keeps the session pinging every second.
-        // Clipboard, notifications and cursor sharing switched on don't: their messages go when
-        // something happens, and a message makes the link active at once.
+        // Clipboard, notifications, cursor sharing, and passive Agent Live updates don't need 1s pings
+        // (pushes still arrive immediately over the open socket); only active approval prompts do.
         link.keepPinging = performance
         link.busyHere = {
-            screen.viewing || adb.viewed || remote.active || files.moving || mirror.wanted || sound.wanted || SoundService.running != null || agent.active || agent.pending != null ||
+            screen.viewing || adb.viewed || remote.active || files.moving || mirror.wanted || sound.wanted || SoundService.running != null || agent.pending != null ||
                 MainActivity.shown
         }
         // The screen came on or the phone was unlocked: look at the session now (a dead one is found
@@ -167,6 +167,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
             ctx.registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: Context, i: android.content.Intent) {
                     link.wake()
+                    bg.execute { runCatching { bleTick() } }
                     if (!link.connected && returnHost() != null) {
                         returnFailures = 0
                         returnAfter = 0L
@@ -251,10 +252,11 @@ class Core private constructor(val ctx: Context) : Link.Events {
             ble.trim()
             serve.trim()
         }
-        val want = bleOn && ble.allowed() && ble.radioOn && (!link.connected || link.ble)
+        val screenOn = ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+        val want = bleOn && ble.allowed() && ble.radioOn && (screenOn || link.ble) && (!link.connected || link.ble)
         ble.scan(want)
         if (!bleOn && ble.found.isNotEmpty()) ble.stop()
-        serve.advertise(bleOn && serve.allowed() && ble.radioOn && !link.connected)
+        serve.advertise(bleOn && serve.allowed() && ble.radioOn && screenOn && !link.connected)
         if (!bleOn && serve.found.isNotEmpty()) serve.stop()
         val h = link.host
         if (link.connected && !link.ble) screen.onWifi()

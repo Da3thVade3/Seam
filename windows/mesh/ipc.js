@@ -482,6 +482,7 @@ function setupIpc(ctx) {
   phone('phoneInstallFull', () => ctx.phone.bridge.installFull());
   phone('phoneInstallApps', () => require('../../shared/apkinstall.js').choose(ctx.phone.bridge, (s) => (ctx.t ? ctx.t(s) : s))); // Phone › Apps › Install Apps
   phone('phoneScreenAct', (key) => (key === 'rotate' || key === 'screenPower') && ctx.phoneViews.screenAct(key)); // the Phone page's Rotate and Phone screen off
+  phone('phoneDex', (enable) => ctx.phone.bridge && typeof ctx.phone.bridge.toggleNewDex === 'function' && ctx.phone.bridge.toggleNewDex(typeof enable === 'boolean' ? enable : undefined));
   handle('phoneAssets', () => (ctx.phone ? ctx.phone.assetsView() : { wallpaper: '', apps: [] }));
   handle('installVdd', () => vdd.install());
   // Share screen › Add virtual display ({width, height}): one more monitor of the display driver (vdd.js),

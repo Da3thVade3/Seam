@@ -8,6 +8,26 @@ const api = window.ownSound;
 const sinks = new Map(); // speaker id -> {ctx, player, delay, gain} (or {pending} while it starts)
 let source = ''; // Linux: the capture device's label (frames come as a stream, not PCM)
 let stream = null;
+let lastOuts = []; // latest requested extra speakers (re-filtered whenever default output changes)
+
+// Resolve the system default output's groupId and concrete deviceId so we NEVER play a duplicate
+// loopback stream onto the active speaker or newly connected Bluetooth headphones.
+async function defaultKeys() {
+  const ids = new Set(['default', 'communications']);
+  const groups = new Set();
+  try {
+    const list = await navigator.mediaDevices.enumerateDevices();
+    const outs = list.filter((d) => d.kind === 'audiooutput');
+    const def = outs.find((d) => d.deviceId === 'default');
+    if (def && def.groupId) {
+      groups.add(def.groupId);
+      for (const d of outs) {
+        if (d.groupId === def.groupId) ids.add(d.deviceId);
+      }
+    }
+  } catch (_) { /* no devices permission */ }
+  return { ids, groups };
+}
 
 // Linux: the capture device (linux/loopback.js's), by its label.
 async function sourceStream() {
@@ -35,13 +55,20 @@ async function open(o) {
 }
 
 async function route(outs) {
-  const want = new Map(outs.map((o) => [o.id, o]));
+  lastOuts = Array.isArray(outs) ? outs : [];
+  const { ids: defIds } = await defaultKeys();
+  const safeOuts = lastOuts.filter((o) => o && o.id && !defIds.has(o.id));
+  const want = new Map(safeOuts.map((o) => [o.id, o]));
   for (const [id, s] of sinks) {
     if (want.has(id)) continue;
     sinks.delete(id);
     if (s.ctx) s.ctx.close().catch(() => {});
   }
-  for (const o of outs) {
+  if (!safeOuts.length && stream) {
+    stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+  }
+  for (const o of safeOuts) {
     let s = sinks.get(o.id);
     if (!s) {
       s = { pending: true };
@@ -59,6 +86,14 @@ async function route(outs) {
     s.gain.gain.value = o.vol;
     s.delay.delayTime.value = o.delay / 1000;
   }
+}
+
+// Bluetooth headphones / monitor audio connected or switched: immediately drop any sink that
+// became the new Windows default so audio never doubles or echoes.
+if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+  navigator.mediaDevices.addEventListener('devicechange', () => {
+    if (lastOuts.length || sinks.size) route(lastOuts);
+  });
 }
 
 api.on((m) => {

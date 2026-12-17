@@ -402,6 +402,7 @@ function setupIpc(ctx) {
       for (const v of ctx.phoneViews.list()) if (v.kind === 'screen') ctx.phoneViews.close(v.id);
     } else ctx.phoneViews.openScreen();
   });
+  phone('phoneDex', (enable) => ctx.phone.bridge && typeof ctx.phone.bridge.toggleNewDex === 'function' && ctx.phone.bridge.toggleNewDex(typeof enable === 'boolean' ? enable : undefined));
   phone('phoneCamera', (open, opts) => {
     if (open === false) {
       for (const v of ctx.phoneViews.list()) if (v.kind === 'camera') ctx.phoneViews.close(v.id);

@@ -90,6 +90,9 @@ class BleHost extends EventEmitter {
     Object.assign(this, { helper, server, info, enabled, accept, hold, holdAds });
     this.state = 'off';
     this.wanted = false; // advertising asked for (enabled(): blepolicy.js)
+    this.aborts = 0; // consecutive rapid Windows BLE advertising aborts
+    this.lastOnAt = 0;
+    this.adPaused = false;
     this.guests = new Map(); // dev -> {id, name, os, at}
     this.refused = new Set(); // devs turned away (accept)
     this.pipes = new Map(); // dev -> Pipe
@@ -172,15 +175,30 @@ class BleHost extends EventEmitter {
     if (!name.startsWith('ble.')) return;
     const dev = str(m.dev, 64);
     switch (name) {
-      case 'ble.state':
-        if (str(m.state, 20) !== this.state) console.log(`[ble] advertising here: ${str(m.state, 20)}`); // on, off (Windows gave up: Aborted), unsupported
-        this.state = str(m.state, 20);
+      case 'ble.state': {
+        const next = str(m.state, 20);
+        if (next !== this.state) console.log(`[ble] advertising here: ${next}`); // on, off (Windows gave up: Aborted), unsupported
+        if (next === 'on') {
+          this.lastOnAt = Date.now();
+        } else if (next === 'off' && this.wanted && this.lastOnAt && Date.now() - this.lastOnAt < 20000) {
+          this.aborts++;
+          if (this.aborts >= 3 && !this.adPaused) {
+            this.adPaused = true;
+            this.wanted = false;
+            console.log('[ble] Windows adapter aborted advertising repeatedly — pausing host BLE ads to avoid Bluetooth audio interference');
+            this.helper.send('bleStop', {});
+          }
+        } else if (next === 'on' && Date.now() - this.lastOnAt > 60000) {
+          this.aborts = 0;
+        }
+        this.state = next;
         if (this.state !== 'on') {
           for (const d of [...this.pipes.keys()]) this._closePipe(d);
           this.guests.clear();
         }
         this.emit('state', this.state);
         return this.emit('change');
+      }
       case 'ble.guest': {
         const h = m.hello || {};
         if (typeof h.id !== 'string' || !h.id) return;

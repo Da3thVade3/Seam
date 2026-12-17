@@ -380,11 +380,15 @@
           const ringing = !!(activeCtl && activeCtl.ringing);
           const qs = selPeer.isPhone ? (activeCtl && activeCtl.qs ? activeCtl.qs : (s.phone && s.phone.qs ? s.phone.qs : null)) : null;
           const viewed = !!(s.phone && s.phone.viewed);
+          const dex = selPeer.isPhone && s.phone && s.phone.bridge && s.phone.bridge.dex ? s.phone.bridge.dex : null;
           const ctlKey = JSON.stringify({
             id: selPeer.id,
             isPhone: selPeer.isPhone,
             ringing,
             viewed,
+            dexSup: !!(dex && dex.supported),
+            dexAct: !!(dex && dex.active),
+            dexBusy: !!(dex && dex.busy),
             dnd: qs ? qs.dnd : (activeCtl && activeCtl.dnd),
             torch: qs ? qs.torch : undefined,
             rotate: qs ? qs.rotate : undefined,
@@ -394,12 +398,16 @@
           if (ctlKey !== lastCtlKey) {
             lastCtlKey = ctlKey;
             const btns = [];
-            const mkBtn = (label, active, onClick) => {
+            const mkBtn = (label, active, onClick, disabled = false) => {
               const b = UI.button(label, onClick, 'small' + (active ? ' primary' : ''));
+              b.disabled = disabled;
               btns.push(b);
             };
             if (selPeer.isPhone && api.phoneScreen) {
               mkBtn(t('Show screen'), viewed, () => api.phoneScreen(!viewed));
+            }
+            if (selPeer.isPhone && api.phoneDex && dex && dex.supported) {
+              mkBtn(dex.busy ? t('DeX…') : dex.active ? t('Exit DeX') : t('New DeX'), !!dex.active, () => api.phoneDex(!dex.active), !!dex.busy);
             }
             mkBtn(t('Lock'), false, () => api.deviceDo({ do: 'lock' }));
             mkBtn(ringing ? t('Stop ringing') : t('Ring'), ringing, () => api.deviceDo({ do: ringing ? 'ringStop' : 'ring' }));

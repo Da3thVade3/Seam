@@ -41,6 +41,9 @@
       const modeRow = UI.row(tr('Show the screen through'), '', [mode.el]);
       const showBtn = UI.button(tr('Show Phone Screen'), () => api.phoneScreen(true), 'primary');
       const showRow = UI.row(tr('Phone screen'), tr('Opens in its own window. Close it any time; the phone keeps running.'), [showBtn]);
+      const dexBtn = api.phoneDex ? UI.button(tr('Start New DeX'), () => api.phoneDex(), 'small primary') : null;
+      const dexRow = dexBtn ? UI.row(tr('New Samsung DeX (Wi-Fi / USB)'), tr('Switches to One UI Home and starts New DeX over Wi-Fi or USB. Restores your custom launcher on exit.'), [dexBtn]) : null;
+      if (dexRow) dexRow.hidden = true;
       // Two phones or more (Multi-device on the Mac): which one this page is for (#263).
       const pick = api.phonePick ? UI.select([], (v) => api.phonePick(v)) : null;
       const pickRow = pick && typeof pick.options === 'function' ? UI.row(tr('Phone'), tr('Which phone Show Phone Screen opens, and this page shows'), [pick.el]) : null;
@@ -106,7 +109,11 @@
       const optsCard = UI.card(tr('Phone windows'), rows);
       const kbRow = UI.row(tr('Mouse and keyboard'), tr('Push the pointer past the screen edge to use the phone.'), [UI.button(tr('Mouse Settings'), () => UI.go('cursor'), 'small')]);
 
-      body.append(UI.card('', [modeRow]), adb.el, UI.card('', pickRow ? [pickRow, showRow] : [showRow]), winCard, UI.card('', [kbRow]), optsCard); // the settings last
+      const mainRows = [];
+      if (pickRow) mainRows.push(pickRow);
+      mainRows.push(showRow);
+      if (dexRow) mainRows.push(dexRow);
+      body.append(UI.card('', [modeRow]), adb.el, UI.card('', mainRows), winCard, UI.card('', [kbRow]), optsCard); // the settings last
 
       let winKey = '';
       return (s) => {
@@ -130,6 +137,13 @@
         showBtn.disabled = native ? !br.nativeMirror || UI.onBle(s) : !ready;
         showRow.setHint(native && UI.onBle(s) ? tr('Screens need Wi-Fi: {phone} is connected through Bluetooth', { phone: name })
           : tr('Opens in its own window. Close it any time; the phone keeps running.'));
+        if (dexRow && dexBtn) {
+          const dx = br.dex || {};
+          dexRow.hidden = !ready || !dx.supported;
+          dexBtn.disabled = !ready || !!dx.busy;
+          dexBtn.textContent = dx.busy ? tr('Switching…') : dx.active ? tr('Exit New DeX') : tr('Start New DeX');
+          dexBtn.className = 'btn small' + (dx.active ? '' : ' primary');
+        }
         const st = ph.settings || {};
         sound.set(!!st.sound);
         quality.set(String(st.bitrateMbps || 8));

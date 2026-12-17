@@ -107,6 +107,8 @@ class PhoneBridge extends EventEmitter {
     this.inputBlocked = false; // Xiaomi with “USB debugging (Security settings)” off: touches and keys are refused
     this.wired = null; // wired.js: the phone on the USB cable
     this.install = null; // {state: 'installing'|'done'|'failed', message} for the full build
+    this.dex = { supported: false, active: false, busy: false }; // Samsung tablet New DeX over Wi-Fi/USB ADB
+    this.dexPrevHome = new Map(); // serial -> previous HOME launcher package (e.g. com.manan.onelite)
 
     phone.on('adb', () => this._kick());
     // The pairing code typed on the phone (its guide's notification), with its pairing port.
@@ -175,6 +177,7 @@ class PhoneBridge extends EventEmitter {
       windows: this.views ? this.views.list() : [],
       // the phone's sound without adb: asked for, playing, waiting for Start on the phone, or why not
       sound: { net: this.netSound.asked, on: this.netSound.on, waiting: this.netSound.waiting, error: this.netSound.error },
+      dex: this.dex,
     };
   }
 
@@ -222,6 +225,7 @@ class PhoneBridge extends EventEmitter {
     this.control = null;
     if (this.views) this.views.closeAll();
     this.serial = null;
+    this.dex = { supported: false, active: false, busy: false };
     this._set('off', message);
   }
 
@@ -313,6 +317,7 @@ class PhoneBridge extends EventEmitter {
       await this._setup(ready);
       if (await this._tcpip(ready)) return; // adbd restarts: found again on the next poll
       await this._checkInput(ready);
+      await this._checkDex(ready).catch(() => {});
       return this._startControl();
     }
     // Say once per change why it was not found (the user has no console): which adb devices exist, what the cable knows.
@@ -334,6 +339,7 @@ class PhoneBridge extends EventEmitter {
     const sessionIp = c && c.transport !== 'ble' && c.address && !/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(c.address) ? c.address.replace(/^::ffff:/, '') : '';
     // On the phone's own hotspot that is the phone's address there, which it says (adb.state address).
     if (sessionIp && sessionIp === address) {
+      await this._dropStale(address);
       const serial = `${address}:${TCPIP_PORT}`;
       const r = await this.adb.connect(address, TCPIP_PORT);
       if (r.ok && await this._findDevice(address)) {
@@ -405,10 +411,87 @@ class PhoneBridge extends EventEmitter {
     } catch {}
   }
 
-  // Old connections to this phone's earlier ports linger as "offline" and get in the way.
+  // Old connections to this phone's earlier ports or zombie TLS entries linger as "offline" and get in the way.
   async _dropStale(address) {
     for (const d of await this.adb.devices()) {
-      if (d.state !== 'device' && d.serial.startsWith(`${address}:`)) await this.adb.disconnect(d.serial);
+      if (d.state !== 'device' && (d.serial.startsWith(`${address}:`) || d.serial.includes('_adb-tls-connect._tcp'))) {
+        await this.adb.disconnect(d.serial);
+      }
+    }
+  }
+
+  // Samsung tablet New DeX detection (works over Wi-Fi ADB or USB ADB).
+  async _checkDex(serial) {
+    const ch = await this.adb.shell(serial, 'getprop ro.build.characteristics', { timeout: 4000 });
+    const isTablet = !ch.code && /tablet/i.test(ch.out || '');
+    if (!isTablet) {
+      if (this.dex.supported || this.dex.active) {
+        this.dex = { supported: false, active: false, busy: false };
+        this.emit('change');
+      }
+      return;
+    }
+    const cur = await this.adb.shell(serial, 'settings get system new_dex', { timeout: 4000 });
+    const val = (cur.out || '').trim();
+    const supported = !cur.code && (val === '0' || val === '1');
+    const active = supported && val === '1';
+    if (this.dex.supported !== supported || this.dex.active !== active) {
+      this.dex = { supported, active, busy: false };
+      this.emit('change');
+    }
+  }
+
+  // 1-click Wi-Fi or USB New Samsung DeX toggle. Automatically switches custom launchers
+  // (e.g. com.manan.onelite) to One UI Home before enabling New DeX, and restores them on exit.
+  async toggleNewDex(enable) {
+    const serial = this.serial;
+    if (!serial) return { ok: false, error: 'Device ADB is not connected.' };
+    if (this.dex.busy) return { ok: false, error: 'DeX switch already in progress.' };
+    this.dex = { ...this.dex, busy: true };
+    this.emit('change');
+    try {
+      const cur = await this.adb.shell(serial, 'settings get system new_dex', { timeout: 4000 });
+      const val = (cur.out || '').trim();
+      if (cur.code || (val !== '0' && val !== '1')) {
+        this.dex = { supported: false, active: false, busy: false };
+        this.emit('change');
+        return { ok: false, error: 'New Samsung DeX is not available on this device.' };
+      }
+      const wantOn = typeof enable === 'boolean' ? enable : val !== '1';
+      const ONE_UI_HOME = 'com.sec.android.app.launcher';
+      if (wantOn) {
+        const role = await this.adb.shell(serial, 'cmd role get-role-holders --user 0 android.app.role.HOME', { timeout: 4000 });
+        const holder = (!role.code ? (role.out || '').trim().split(/\s+/)[0] : '') || '';
+        if (holder && holder !== ONE_UI_HOME && /^[a-zA-Z0-9._]+$/.test(holder)) {
+          const sw = await this.adb.shell(serial, `cmd role add-role-holder --user 0 android.app.role.HOME ${ONE_UI_HOME}`, { timeout: 5000 });
+          if (!sw.code) {
+            this.dexPrevHome.set(serial, holder);
+            console.log(`[phone] ${serial}: switched HOME role from ${holder} to ${ONE_UI_HOME} for New DeX`);
+            await new Promise((r) => setTimeout(r, 350));
+          }
+        }
+        const r = await this.adb.shell(serial, 'settings put system new_dex 1', { timeout: 4000 });
+        if (r.code) throw new Error((r.err || r.out || 'Failed to enable New DeX').trim());
+        this.dex = { supported: true, active: true, busy: false };
+        this.emit('change');
+        return { ok: true, active: true };
+      }
+      const r = await this.adb.shell(serial, 'settings put system new_dex 0', { timeout: 4000 });
+      if (r.code) throw new Error((r.err || r.out || 'Failed to exit New DeX').trim());
+      const prevHome = this.dexPrevHome.get(serial);
+      if (prevHome && /^[a-zA-Z0-9._]+$/.test(prevHome)) {
+        await new Promise((r2) => setTimeout(r2, 400));
+        await this.adb.shell(serial, `cmd role add-role-holder --user 0 android.app.role.HOME ${prevHome}`, { timeout: 5000 }).catch(() => {});
+        this.dexPrevHome.delete(serial);
+        console.log(`[phone] ${serial}: restored HOME role to ${prevHome}`);
+      }
+      this.dex = { supported: true, active: false, busy: false };
+      this.emit('change');
+      return { ok: true, active: false };
+    } catch (e) {
+      this.dex = { ...this.dex, busy: false };
+      this.emit('change');
+      return { ok: false, error: e.message || String(e) };
     }
   }
 
@@ -439,6 +522,12 @@ class PhoneBridge extends EventEmitter {
     for (const x of list.filter((y) => y.state === 'device' && !/[:]/.test(y.serial) && !y.serial.startsWith('emulator-'))) {
       const r = await this.adb.shell(x.serial, 'ip -4 addr show wlan0', { timeout: 4000 });
       if (address && new RegExp(`inet ${address.replace(/\./g, '\\.')}/`).test(r.out)) return x.serial;
+    }
+    // Clear any zombie offline sockets for this address or mDNS TLS so the next connect starts clean.
+    for (const d of list) {
+      if (d.state === 'offline' && ((address && d.serial.startsWith(`${address}:`)) || d.serial.includes('_adb-tls-connect._tcp'))) {
+        await this.adb.disconnect(d.serial).catch(() => {});
+      }
     }
     return null;
   }

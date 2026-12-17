@@ -137,6 +137,7 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneCloseView: call('phoneCloseView'),
   phoneRetry: call('phoneRetry'),
   phoneScreenAct: call('phoneScreenAct'),
+  phoneDex: call('phoneDex'),
   phoneAppMenu: call('phoneAppMenu'),
   phoneInstallFull: call('phoneInstallFull'),
   phoneInstallApps: call('phoneInstallApps'),

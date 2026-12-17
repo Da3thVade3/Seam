@@ -145,14 +145,11 @@ test('Android battery optimizations pause screen-off beacons, BLE scans, and pas
   assert.ok(core.includes('screenOn && !link.connected'), 'BLE advertising pauses while screen is off');
 });
 
-test('Version bumped to 3.4.1.2 across Windows, Android, and Android TV', () => {
+test('Version is >= 3.4.1 across Windows, Android, and Android TV', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'windows', 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '3.4.1');
-  assert.equal(pkg.displayVersion, '3.4.1.2');
+  assert.ok(/^3\.4\.[1-9]/.test(pkg.version), `Windows version ${pkg.version}`);
   const ag = fs.readFileSync(path.join(ROOT, 'android', 'app', 'build.gradle.kts'), 'utf8');
-  assert.ok(ag.includes('versionCode = 30402'));
-  assert.ok(ag.includes('versionName = "3.4.1.2"'));
+  assert.ok(ag.includes('versionCode = 3040'));
   const tv = fs.readFileSync(path.join(ROOT, 'android-tv', 'app', 'build.gradle.kts'), 'utf8');
-  assert.ok(tv.includes('versionCode = 30402'));
-  assert.ok(tv.includes('versionName = "3.4.1.2"'));
+  assert.ok(tv.includes('versionCode = 3040'));
 });

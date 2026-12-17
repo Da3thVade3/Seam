@@ -40,16 +40,19 @@ class OwnSound {
     });
   }
 
-  // The speakers picked, only while This device is on Choose devices.
+  // The speakers picked, only while This device is on Choose devices AND the current default speaker is known
+  // (preventing startup / Bluetooth switch echoes when defId hasn't been reported yet).
   outs() {
     const a = (this.settings() || {}).audio || {};
-    return a.ownMode === 'custom' ? clean(a.ownOuts).filter((o) => o.id !== this.defId) : [];
+    if (a.ownMode !== 'custom' || !this.defId) return [];
+    return clean(a.ownOuts).filter((o) => o.id !== this.defId);
   }
 
   // System default or Choose devices.
   mode(m) {
     const s = this.settings();
-    s.audio = { ...(s.audio || {}), ownMode: m === 'custom' ? 'custom' : 'system' };
+    const nextMode = m === 'custom' ? 'custom' : 'system';
+    s.audio = { ...(s.audio || {}), ownMode: nextMode, ...(nextMode === 'system' ? { ownOuts: [] } : {}) };
     this.save();
     this.apply();
   }

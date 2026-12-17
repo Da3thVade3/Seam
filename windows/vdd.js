@@ -75,12 +75,17 @@ class Vdd {
     this.onChange();
   }
 
-  // Is the driver there and are our tasks there? At start (switching a leftover monitor off).
+  // Is the driver there and are our tasks there? At start (switching a leftover or errored monitor off
+  // so a stuck Virtual Display Driver never freezes dual-GPU laptop + external monitor setups).
   async check() {
     try {
       const r = JSON.parse((await script('vdd-status', {}, 30000)).trim() || '{}');
+      const activeOrError = !!(r.device && r.status && r.status !== 'Disabled');
       this._set({ checked: true, installed: !!(r.device && r.tasks), on: r.status === 'OK' });
-      if (this.state.installed && this.state.on && !this.wanted && !this.extras.length) await this.setOn(false);
+      if (this.state.installed && activeOrError && !this.wanted && !this.extras.length) {
+        if (r.status !== 'OK') console.log(`[vdd] Virtual Display Driver was in '${r.status}' state at startup — disabling cleanly`);
+        await this.setOn(false);
+      }
     } catch (e) {
       this._set({ checked: true, message: 'Couldn’t check the display driver: ' + e.message });
     }

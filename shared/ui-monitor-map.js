@@ -97,7 +97,8 @@
         const label = document.createElement('span');
         label.className = 'mm-label';
         Object.assign(label.style, { left: (biggest.x - gx) * scale + 'px', top: (biggest.y - gy) * scale + 'px', width: biggest.w * scale + 'px', height: biggest.h * scale + 'px' });
-        if (typeof UI !== 'undefined' && UI.osIcon && biggest.h * scale >= 44) label.append(UI.osIcon(info.os));
+        const isTablet = (info.os === 'android' || info.os === 'ios') && Math.min(biggest.w, biggest.h) >= 580;
+        if (typeof UI !== 'undefined' && UI.osIcon && biggest.h * scale >= 44) label.append(UI.osIcon(isTablet ? 'tablet' : info.os));
         const name = document.createElement('span');
         name.className = 'mm-name';
         name.textContent = info.name;

@@ -19,20 +19,39 @@
 (function () {
   UI.DEVICE_KINDS = ['computer', 'android', 'ios', 'tv'];
   // TVs seen here (their ids), so a TV keeps its icon in the lists after it disconnects.
-  let tvIds;
+  let tvIds, tabletIds;
   try { tvIds = new Set(JSON.parse(localStorage.getItem('td.tvIds') || '[]').filter((x) => typeof x === 'string').slice(0, 50)); } catch { tvIds = new Set(); }
+  try { tabletIds = new Set(JSON.parse(localStorage.getItem('td.tabletIds') || '[]').filter((x) => typeof x === 'string').slice(0, 50)); } catch { tabletIds = new Set(); }
   const rememberTv = (id) => {
     if (!id || tvIds.has(id)) return;
     tvIds.add(id);
     try { localStorage.setItem('td.tvIds', JSON.stringify([...tvIds].slice(-50))); } catch {}
   };
+  const rememberTablet = (id, on) => {
+    if (!id) return;
+    if (on && !tabletIds.has(id)) {
+      tabletIds.add(id);
+      try { localStorage.setItem('td.tabletIds', JSON.stringify([...tabletIds].slice(-50))); } catch {}
+    } else if (!on && tabletIds.has(id)) {
+      tabletIds.delete(id);
+      try { localStorage.setItem('td.tabletIds', JSON.stringify([...tabletIds].slice(-50))); } catch {}
+    }
+  };
   UI.isTv = (s) => {
     const tv = !!(UI.isPhone && UI.isPhone(s) && s.phone && s.phone.info && Array.isArray(s.phone.info.caps) && s.phone.info.caps.includes('tv'));
-    if (tv) rememberTv((s.phone.connected && s.phone.connected.id) || (s.client && s.client.id) || (s.session && s.session.id) || (s.peerSession && s.peerSession.id));
+    const id = (s && s.phone && s.phone.connected && s.phone.connected.id) || (s && s.client && s.client.id) || (s && s.session && s.session.id) || (s && s.peerSession && s.peerSession.id);
+    if (tv) rememberTv(id);
+    else if (UI.isTablet && id && s && s.phone && s.phone.info && s.phone.info.display) rememberTablet(id, UI.isTablet(s));
     return tv;
   };
-  // A device's os for its icon and label: 'tv' for a TwinDesk TV (its beacon's tv, or one seen here), else its own.
-  UI.osOf = (d) => (d && (d.tv || (d.id && tvIds.has(d.id)) || (d.deviceId && tvIds.has(d.deviceId))) ? 'tv' : d ? d.os : '');
+  // A device's os for its icon and label: 'tv' for a TwinDesk TV, 'tablet' for a tablet by dimensions, else its own.
+  UI.osOf = (d) => {
+    if (!d) return '';
+    const id = d.id || d.deviceId;
+    if (d.tv || (id && tvIds.has(id))) return 'tv';
+    if ((d.os === 'android' || d.os === 'ios') && ((d.display && UI.isTabletDisplay && UI.isTabletDisplay(d.display)) || (id && tabletIds.has(id)))) return 'tablet';
+    return d.os;
+  };
   UI.deviceKind = (s) => (UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer');
   const TV_PAGES = ['connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug'];
   UI.TV_PAGES = TV_PAGES;

@@ -328,8 +328,10 @@ const UI = {
     const Name = name.charAt(0).toUpperCase() + name.slice(1);
     return {
       os, same, me, name, Name, phone: os === 'android' || os === 'ios', iphone: os === 'ios',
-      tv: !!(UI.isTv && UI.isTv(s)), ico: UI.isTv && UI.isTv(s) ? 'tv' : os, // TwinDesk TV (shared/ui-kinds.js)
-      kind: UI.isTv && UI.isTv(s) ? 'TV' : KIND[os],
+      tablet: !!(UI.isTablet && UI.isTablet(s)),
+      tv: !!(UI.isTv && UI.isTv(s)),
+      ico: UI.isTv && UI.isTv(s) ? 'tv' : UI.isTablet && UI.isTablet(s) ? 'tablet' : os, // TwinDesk TV / Tablet by screen dimensions
+      kind: UI.isTv && UI.isTv(s) ? 'TV' : UI.isTablet && UI.isTablet(s) ? (os === 'ios' ? 'iPad' : I18n.t('Tablet')) : KIND[os],
       them: name, us: me, the: name, there: name, There: Name, // older templates
       toMe: name + ' → ' + me,
       fromMe: me + ' → ' + name,
@@ -425,9 +427,16 @@ const UI = {
   isPhone: (s) => !!(s && s.session && (s.session.os === 'android' || s.session.os === 'ios')),
   // An iPhone or iPad as the peer: no adb, no screen, input or apps from it (iOS lets no app give them).
   isIphone: (s) => !!(s && s.session && s.session.os === 'ios'),
+  // Tablet detection by real screen dimensions (smallest width >= 580 dp, Android's sw600dp tablet class).
+  isTabletDisplay: (d) => {
+    if (!d || !(d.w > 0) || !(d.h > 0)) return false;
+    const dpi = Number.isInteger(d.dpi) && d.dpi >= 80 && d.dpi <= 1000 ? d.dpi : 160;
+    return Math.min(d.w, d.h) * (160 / dpi) >= 580;
+  },
+  isTablet: (s) => !!(UI.isPhone(s) && s.phone && s.phone.info && UI.isTabletDisplay(s.phone.info.display)),
 
-  // Small device glyph by OS: 'mac' | 'win' | 'linux' | 'android'.
-  osClass: (os) => (os === 'mac' ? 'mac' : os === 'tv' ? 'tv' : os === 'android' || os === 'ios' ? 'phone' : 'pc'),
+  // Small device glyph by OS: 'mac' | 'win' | 'linux' | 'android' | 'tablet' | 'tv'.
+  osClass: (os) => (os === 'mac' ? 'mac' : os === 'tv' ? 'tv' : os === 'tablet' ? 'tablet' : os === 'android' || os === 'ios' ? 'phone' : 'pc'),
   // An app's icon in a grid: its own, else (none, or it doesn't load) TwinDesk's, light or dark as the appearance.
   appIcon(src) {
     const fallback = matchMedia('(prefers-color-scheme: dark)').matches ? 'assets/sidebar-icon@2x.png' : 'assets/sidebar-icon-light@2x.png';
@@ -436,7 +445,7 @@ const UI = {
     return img;
   },
   osIcon(os) {
-    return UI.el('span', { class: `os-ico ${UI.osClass(os)}`, attrs: { 'aria-label': os === 'mac' ? 'Mac' : os === 'linux' ? 'Linux' : os === 'ios' ? 'iPhone' : os === 'android' ? 'Phone' : os === 'tv' ? 'TV' : 'PC' } });
+    return UI.el('span', { class: `os-ico ${UI.osClass(os)}`, attrs: { 'aria-label': os === 'mac' ? 'Mac' : os === 'linux' ? 'Linux' : os === 'ios' ? 'iPhone' : os === 'tablet' ? 'Tablet' : os === 'android' ? 'Phone' : os === 'tv' ? 'TV' : 'PC' } });
   },
 
   // Two equal direction cards, always Mac → PC then PC → Mac.

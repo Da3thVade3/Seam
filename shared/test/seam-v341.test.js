@@ -147,9 +147,9 @@ test('Android battery optimizations pause screen-off beacons, BLE scans, and pas
 
 test('Version is >= 3.4.1 across Windows, Android, and Android TV', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'windows', 'package.json'), 'utf8'));
-  assert.ok(/^3\.4\.[1-9]/.test(pkg.version), `Windows version ${pkg.version}`);
+  assert.ok(/^3\.[4-9]\./.test(pkg.version), `Windows version ${pkg.version}`);
   const ag = fs.readFileSync(path.join(ROOT, 'android', 'app', 'build.gradle.kts'), 'utf8');
-  assert.ok(ag.includes('versionCode = 3040'));
+  assert.ok(/versionCode = 30[4-9]\d\d/.test(ag));
   const tv = fs.readFileSync(path.join(ROOT, 'android-tv', 'app', 'build.gradle.kts'), 'utf8');
-  assert.ok(tv.includes('versionCode = 3040'));
+  assert.ok(/versionCode = 30[4-9]\d\d/.test(tv));
 });

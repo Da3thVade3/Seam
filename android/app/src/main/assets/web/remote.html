@@ -10,7 +10,7 @@
 <body>
   <header id="top">
     <span id="name" data-i18n>Remote</span>
-    <button id="b-power" class="pad-only" aria-label="Power and controls">⚡</button>
+    <button id="b-power" class="dock-only" aria-label="Power and controls">⚡</button>
     <button id="b-rotate" class="pad-only" aria-label="Rotate" data-i18n>Rotate</button>
     <button id="b-kbd" class="pad-only" aria-label="Keyboard" data-i18n>Keyboard</button>
     <button id="b-map" class="game-only" aria-label="Keys" data-i18n>Keys</button>
@@ -18,6 +18,14 @@
     <button id="v-clear" class="voice-only" aria-label="Clear" data-i18n>Clear</button>
     <button id="b-close" aria-label="Close">✕</button>
   </header>
+  <!-- Remote Mouse-style mode switcher bar for portrait remotes -->
+  <nav id="mode-bar" class="dock-only" aria-label="Remote modes">
+    <button type="button" data-mode="pad" data-i18n>Touchpad</button>
+    <button type="button" data-mode="media" data-i18n>Media</button>
+    <button type="button" data-mode="browser" data-i18n>Browser</button>
+    <button type="button" data-mode="numpad" data-i18n>Numpad</button>
+    <button type="button" data-mode="present" data-i18n>Slides</button>
+  </nav>
   <div id="note" hidden><span id="note-text"></span><button id="note-on" hidden data-i18n>Turn on Remote</button></div>
 
   <!-- Touchpad and keyboard -->
@@ -37,8 +45,8 @@
     </div>
   </section>
 
-  <!-- Power & device controls sheet (Touchpad) -->
-  <div id="power-sheet" class="pad-only" hidden>
+  <!-- Power & device controls sheet (all portrait remotes) -->
+  <div id="power-sheet" class="dock-only" hidden>
     <div id="power-card">
       <header>
         <b id="power-title" data-i18n>Power &amp; controls</b>
@@ -153,6 +161,104 @@
     <button id="p-prev" aria-label="Previous">‹ <span data-i18n>Previous</span></button>
     <button id="p-next" aria-label="Next"><span data-i18n>Next</span> ›</button>
     <button id="p-point" data-i18n>Hold to point</button>
+  </section>
+
+  <!-- Media remote: YouTube, Netflix, Spotify, VLC -->
+  <section id="media-view" class="media-only">
+    <div class="rm-card rm-transport">
+      <button type="button" data-key="MediaTrackPrevious" aria-label="Previous track">⏮</button>
+      <button type="button" class="rm-play" data-key="MediaPlayPause" aria-label="Play or Pause">⏯</button>
+      <button type="button" data-key="MediaTrackNext" aria-label="Next track">⏭</button>
+    </div>
+    <div class="rm-row-4">
+      <button type="button" data-key="KeyJ">⏪ 10s</button>
+      <button type="button" data-key="ArrowLeft">◂ 5s</button>
+      <button type="button" data-key="ArrowRight">5s ▸</button>
+      <button type="button" data-key="KeyL">10s ⏩</button>
+    </div>
+    <div class="rm-card rm-vol-card">
+      <div class="rm-vol-head"><span data-i18n>Volume</span><span id="m-vol-val">50%</span></div>
+      <div class="rm-vol-btns">
+        <button type="button" data-key="AudioVolumeDown">🔉 −</button>
+        <button type="button" data-key="AudioVolumeMute">🔇</button>
+        <button type="button" data-key="AudioVolumeUp">🔊 +</button>
+      </div>
+      <input id="m-vol-slider" type="range" min="0" max="100" step="1" value="50">
+    </div>
+    <div class="rm-row-3">
+      <button type="button" data-key="Space">Space</button>
+      <button type="button" data-key="KeyF" data-i18n>Fullscreen</button>
+      <button type="button" data-key="KeyC" data-i18n>Captions</button>
+      <button type="button" data-key="KeyT" data-i18n>Theater</button>
+      <button type="button" data-key="KeyM" data-i18n>Mute video</button>
+      <button type="button" data-key="Escape">Esc</button>
+    </div>
+  </section>
+
+  <!-- Browser & TV remote: D-pad + tabs + mini touchpad -->
+  <section id="browser-view" class="browser-only">
+    <div class="rm-row-4">
+      <button type="button" data-combo="AltLeft+ArrowLeft">◀ Back</button>
+      <button type="button" data-combo="AltLeft+ArrowRight">Fwd ▶</button>
+      <button type="button" data-key="F5">↻ Reload</button>
+      <button type="button" data-combo="ControlLeft+KeyL">URL</button>
+    </div>
+    <div class="rm-row-4">
+      <button type="button" data-combo="ControlLeft+ShiftLeft+Tab">◂ Tab</button>
+      <button type="button" data-combo="ControlLeft+Tab">Tab ▸</button>
+      <button type="button" data-combo="ControlLeft+KeyT">+ Tab</button>
+      <button type="button" data-combo="ControlLeft+KeyW">✕ Tab</button>
+    </div>
+    <div class="rm-dpad">
+      <button type="button" class="dp-up" data-key="ArrowUp" aria-label="Up">▲</button>
+      <button type="button" class="dp-left" data-key="ArrowLeft" aria-label="Left">◀</button>
+      <button type="button" class="dp-ok" data-key="Enter">OK</button>
+      <button type="button" class="dp-right" data-key="ArrowRight" aria-label="Right">▶</button>
+      <button type="button" class="dp-down" data-key="ArrowDown" aria-label="Down">▼</button>
+    </div>
+    <div class="rm-row-4">
+      <button type="button" data-key="PageUp">PgUp</button>
+      <button type="button" data-key="PageDown">PgDn</button>
+      <button type="button" data-combo="ControlLeft+Minus">Zoom −</button>
+      <button type="button" data-combo="ControlLeft+Equal">Zoom +</button>
+    </div>
+    <div id="mini-pad"><span data-i18n>Mini touchpad · slide to move · tap to click</span></div>
+  </section>
+
+  <!-- Numpad & Windows shortcuts remote -->
+  <section id="numpad-view" class="numpad-only">
+    <div class="rm-row-4">
+      <button type="button" data-combo="ControlLeft+KeyC">Copy</button>
+      <button type="button" data-combo="ControlLeft+KeyV">Paste</button>
+      <button type="button" data-combo="ControlLeft+KeyZ">Undo</button>
+      <button type="button" data-combo="ControlLeft+KeyY">Redo</button>
+    </div>
+    <div class="rm-row-4">
+      <button type="button" data-combo="AltLeft+Tab">Alt+Tab</button>
+      <button type="button" data-combo="MetaLeft+Tab">Tasks</button>
+      <button type="button" data-combo="MetaLeft+KeyD">Desktop</button>
+      <button type="button" data-combo="MetaLeft+ShiftLeft+KeyS">Snip</button>
+    </div>
+    <div class="rm-numpad">
+      <button type="button" data-key="NumpadDivide">÷</button>
+      <button type="button" data-key="NumpadMultiply">×</button>
+      <button type="button" data-key="NumpadSubtract">−</button>
+      <button type="button" data-key="Backspace">⌫</button>
+      <button type="button" data-key="Numpad7">7</button>
+      <button type="button" data-key="Numpad8">8</button>
+      <button type="button" data-key="Numpad9">9</button>
+      <button type="button" data-key="NumpadAdd">+</button>
+      <button type="button" data-key="Numpad4">4</button>
+      <button type="button" data-key="Numpad5">5</button>
+      <button type="button" data-key="Numpad6">6</button>
+      <button type="button" data-key="Tab">Tab</button>
+      <button type="button" data-key="Numpad1">1</button>
+      <button type="button" data-key="Numpad2">2</button>
+      <button type="button" data-key="Numpad3">3</button>
+      <button type="button" class="rm-enter" data-key="Enter">⏎</button>
+      <button type="button" class="rm-zero" data-key="Numpad0">0</button>
+      <button type="button" data-key="NumpadDecimal">.</button>
+    </div>
   </section>
   <div id="motion-ask" hidden><p id="motion-ask-text"></p><button id="motion-ok" data-i18n>Allow motion</button></div>
 

@@ -86,8 +86,8 @@ jobs:
         if: inputs.signing != 'none'
         uses: actions/upload-artifact@v4
         with:
-          name: twindesk-windows-unsigned
-          path: windows/dist/TwinDesk-Setup-*.exe
+          name: seam-windows-unsigned
+          path: windows/dist/Seam-Setup-*.exe
           if-no-files-found: error
 
       - name: Sign the installers (SignPath)

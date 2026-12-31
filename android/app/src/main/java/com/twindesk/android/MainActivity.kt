@@ -2019,20 +2019,29 @@ private fun RemotePage(core: Core, v: Int) {
     else if (r.allowed == false) Note(r.why.ifEmpty { tr("{name} doesn’t accept input from this device. Turn on Remote in TwinDesk on {name}.", "name" to name) }, "warn")
     val open = { mode: String -> ctx.startActivity(Intent(ctx, RemoteActivity::class.java).putExtra("mode", mode)) }
     MacCard {
-        MacRow(tr("Touchpad and keyboard"), tr("Slide to move the pointer, tap to click, touch and hold to right-click, and scroll with two fingers. Includes a keyboard and media keys."), first = true) {
+        MacRow(tr("Touchpad and keyboard"), tr("Slide to move the pointer, tap to click, touch and hold to right-click, and scroll with two fingers. Includes a keyboard and quick switcher for all remotes."), first = true) {
             Primary(tr("Open")) { open("pad") }
         }
-        MacRow(tr("Gamepad"), tr("Hold the phone sideways like a controller. The left stick acts as WASD and the right stick as the mouse. Customise buttons with Keys.")) {
-            Primary(tr("Open")) { open("gamepad") }
+        MacRow(tr("Media remote"), tr("Big Play/Pause, Next/Prev, Seek ±10s, Volume slider & rocker, Fullscreen, Captions, and Theater mode for YouTube, Netflix, Spotify and VLC.")) {
+            Primary(tr("Open")) { open("media") }
         }
-        MacRow(tr("Voice typing"), tr("Speak with your keyboard’s voice typing (Gboard’s microphone). Each word is typed on {name} as it appears, and fixes are typed there too.", "name" to name)) {
-            Primary(tr("Open")) { open("voice") }
+        MacRow(tr("Browser & TV remote"), tr("D-Pad + OK, Back/Forward, New/Close/Switch tabs, Refresh, Zoom, and a mini touchpad strip for couch browsing.")) {
+            Primary(tr("Open")) { open("browser") }
+        }
+        MacRow(tr("Numpad & shortcuts"), tr("Full calculator numpad plus 1-tap Windows shortcuts (Copy, Paste, Undo, Alt+Tab, Task View, Desktop, Screenshot, Close).")) {
+            Primary(tr("Open")) { open("numpad") }
+        }
+        MacRow(tr("Presentation"), tr("A slide clicker for PowerPoint, Keynote, Google Slides and PDFs: Next and Previous (or the volume keys), Start, Black screen, and Hold to point, which moves the pointer as you turn the phone.")) {
+            Primary(tr("Open")) { open("present") }
         }
         MacRow(tr("Air mouse"), tr("Hold the screen and point the phone: the pointer follows as you turn it. Tap to click, hold Left click to drag, and slide the strip to scroll.")) {
             Primary(tr("Open")) { open("air") }
         }
-        MacRow(tr("Presentation"), tr("A slide clicker for PowerPoint, Keynote, Google Slides and PDFs: Next and Previous (or the volume keys), Start, Black screen, and Hold to point, which moves the pointer as you turn the phone.")) {
-            Primary(tr("Open")) { open("present") }
+        MacRow(tr("Voice typing"), tr("Speak with your keyboard’s voice typing (Gboard’s microphone). Each word is typed on {name} as it appears, and fixes are typed there too.", "name" to name)) {
+            Primary(tr("Open")) { open("voice") }
+        }
+        MacRow(tr("Gamepad"), tr("Hold the phone sideways like a controller. The left stick acts as WASD and the right stick as the mouse. Customise buttons with Keys.")) {
+            Primary(tr("Open")) { open("gamepad") }
         }
     }
     MacCard(tr("Touchpad")) {

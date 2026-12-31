@@ -143,12 +143,23 @@ class WebHost(
     }
 
     // The soft keyboard for typing on the target device (viewer.html / remote.html).
+    // Uses an immediate request plus a short postDelayed retry so Samsung Keyboard / Gboard
+    // always attach to the newly focused WebView <input> element.
     fun keyboard(on: Boolean) = main.post {
         val imm = view.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
         if (on) {
             view.requestFocus()
-            imm.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-        } else imm.hideSoftInputFromWindow(view.windowToken, 0)
+            view.requestFocusFromTouch()
+            imm?.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            view.postDelayed({
+                if (view.isAttachedToWindow) {
+                    view.requestFocus()
+                    imm?.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                }
+            }, 90)
+        } else {
+            imm?.hideSoftInputFromWindow(view.windowToken, 0)
+        }
     }
 
     fun destroy() = main.post {

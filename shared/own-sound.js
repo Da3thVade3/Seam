@@ -108,6 +108,10 @@ class OwnSound {
     this.win.on('closed', () => { this.win = null; this.ready = false; if (this.capturing) { this.capturing = false; this.capture.release(NAME); } });
   }
 
+  close() {
+    this._stop();
+  }
+
   _stop(keepWhy) {
     if (this.capturing) { this.capturing = false; this.capture.release(NAME); }
     if (this.win && !this.win.isDestroyed()) this.win.destroy();

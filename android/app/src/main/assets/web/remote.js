@@ -75,16 +75,41 @@
     const voice = opts.mode === 'voice';
     const air = opts.mode === 'air';
     const present = opts.mode === 'present';
+    const media = opts.mode === 'media';
+    const browser = opts.mode === 'browser';
+    const numpad = opts.mode === 'numpad';
+    const padMode = !game && !voice && !air && !present && !media && !browser && !numpad;
+    const hasDock = padMode || media || browser || numpad || present;
     document.body.classList.toggle('gamepad', game);
     document.body.classList.toggle('voice', voice);
     document.body.classList.toggle('air', air);
     document.body.classList.toggle('present', present);
-    document.body.classList.toggle('pad', !game && !voice && !air && !present);
+    document.body.classList.toggle('media', media);
+    document.body.classList.toggle('browser', browser);
+    document.body.classList.toggle('numpad', numpad);
+    document.body.classList.toggle('pad', padMode);
+    document.body.classList.toggle('has-dock', hasDock);
+    for (const b of document.querySelectorAll('#mode-bar button')) {
+      b.classList.toggle('on', b.dataset.mode === (padMode ? 'pad' : opts.mode));
+    }
     const name = opts.name, me = opts.me;
+    const title = game ? (real ? t('Gamepad (real)') : t('Gamepad'))
+      : voice ? t('Voice typing')
+        : air ? t('Air mouse')
+          : present ? t('Presentation')
+            : media ? t('Media remote')
+              : browser ? t('Browser & TV')
+                : numpad ? t('Numpad')
+                  : t('Touchpad');
     $('name').textContent = game && opts.bt ? t('Bluetooth gamepad · {name}', { name: opts.btName || t('connected') })
-      : `${game ? (real ? t('Gamepad (real)') : t('Gamepad')) : voice ? t('Voice typing') : air ? t('Air mouse') : present ? t('Presentation') : t('Touchpad')} · ${name}`;
+      : `${title} · ${name}`;
     if ($('kbd')) $('kbd').placeholder = t('Type on {name}…', { name });
     if ($('b-power')) $('b-power').classList.toggle('warn', !!(devState && devState.ringing));
+    if (devState && typeof devState.volume === 'number' && $('m-vol-slider') && document.activeElement !== $('m-vol-slider')) {
+      const pct = Math.round(devState.volume * 100);
+      $('m-vol-slider').value = String(pct);
+      $('m-vol-val').textContent = `${pct}%`;
+    }
     if (voice) voiceStatus();
     motionWant(air || present);
     const note = game && opts.bt ? ''
@@ -158,8 +183,9 @@
       voiceWhy = typeof m.voiceWhy === 'string' ? m.voiceWhy : '';
       if (opts.mode === 'voice' ? voiceBlocked() : !allowed) releaseAll();
       if ((m.pad === true) !== real) { releaseAll(); real = m.pad === true; } // what's held goes the old way
-    } else if (m.t === 'volkey') { // Android's volume keys on the presentation remote: Previous (up) and Next (down)
+    } else if (m.t === 'volkey') { // Android's volume keys: slides on Presentation, PC volume on Media/Browser
       if (opts.mode === 'present') slide(m.dir > 0 ? -1 : 1);
+      else if (opts.mode === 'media' || opts.mode === 'browser') tapKey(m.dir > 0 ? 'AudioVolumeUp' : 'AudioVolumeDown');
       return;
     } else return;
     render();
@@ -552,15 +578,15 @@
       kbd.value = '';
       sent = '';
       composing = false;
-      kbd.focus();
-      TD.event('keyboard');
-      setTimeout(() => { if (kbdOn) kbd.focus(); }, 70);
+      void kbdBar.offsetHeight; // ensure WebView lays out #kbd before focusing so Samsung Keyboard attaches
+      kbd.focus({ preventScroll: true });
+      setTimeout(() => { if (kbdOn) { kbd.focus({ preventScroll: true }); TD.event('keyboard'); } }, 40);
+      setTimeout(() => { if (kbdOn && document.activeElement !== kbd) kbd.focus({ preventScroll: true }); }, 140);
     } else {
       kbd.blur();
       TD.event('keyboardOff');
     }
   }
-  $('b-kbd').addEventListener('pointerdown', (e) => e.preventDefault());
   $('b-kbd').onclick = () => { tick(); setKbd(!kbdOn); };
   $('kbd-hide').addEventListener('pointerdown', (e) => e.preventDefault());
   $('kbd-hide').onclick = () => { tick(); setKbd(false); };
@@ -1349,6 +1375,74 @@
   for (const ev of ['pointerup', 'pointercancel']) $('p-point').addEventListener(ev, () => { $('p-point').classList.remove('down'); laserTo(false); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) laserTo(false); });
   timerShow();
+
+  // ---- Remote Mouse-style mode switcher + Media / Browser / Numpad buttons + mini touchpad ----
+  for (const b of document.querySelectorAll('#mode-bar button[data-mode]')) {
+    b.addEventListener('click', () => {
+      const m = b.dataset.mode;
+      if (!m || opts.mode === m) return;
+      tick();
+      if (kbdOn) setKbd(false);
+      releaseAll();
+      opts.mode = m;
+      TD.event(`mode:${m}`);
+      render();
+    });
+  }
+  for (const b of document.querySelectorAll('#media-view button[data-key], #browser-view button[data-key], #numpad-view button[data-key]')) {
+    b.addEventListener('click', () => { tick(); tapKey(b.dataset.key); });
+  }
+  for (const b of document.querySelectorAll('#media-view button[data-combo], #browser-view button[data-combo], #numpad-view button[data-combo]')) {
+    b.addEventListener('click', () => {
+      tick();
+      const parts = b.dataset.combo.split('+').filter(Boolean);
+      if (parts.length) sendCombo(parts);
+    });
+  }
+  const mVol = $('m-vol-slider');
+  if (mVol) {
+    let mVolTimer = null;
+    mVol.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      $('m-vol-val').textContent = `${pct}%`;
+      clearTimeout(mVolTimer);
+      mVolTimer = setTimeout(() => {
+        const level = Math.max(0, Math.min(1, pct / 100));
+        if (opts.target === 'peer') sendDev('volume', { level, stream: 'media' });
+        else sendDev('volume', { level });
+      }, 60);
+    });
+  }
+  const miniPad = $('mini-pad');
+  if (miniPad) {
+    let mp = null;
+    miniPad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      miniPad.setPointerCapture(e.pointerId);
+      mp = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: performance.now(), moved: false };
+    });
+    miniPad.addEventListener('pointermove', (e) => {
+      if (!mp || e.pointerId !== mp.id) return;
+      if (!mp.moved) {
+        if (Math.hypot(e.clientX - mp.sx, e.clientY - mp.sy) <= SLOP) return;
+        mp.moved = true;
+        mp.lx = mp.sx;
+        mp.ly = mp.sy;
+      }
+      const dx = e.clientX - mp.lx, dy = e.clientY - mp.ly;
+      mp.lx = e.clientX;
+      mp.ly = e.clientY;
+      const g = gain(Math.hypot(dx, dy));
+      move(dx * g, dy * g);
+    });
+    const mpUp = (e) => {
+      if (!mp || e.pointerId !== mp.id) return;
+      if (opts.tap && !mp.moved && performance.now() - mp.t0 < TAP_MS) { tapKey('Mouse0'); tick(); }
+      mp = null;
+    };
+    miniPad.addEventListener('pointerup', mpUp);
+    miniPad.addEventListener('pointercancel', mpUp);
+  }
 
   render();
   TD.ready();

@@ -229,11 +229,11 @@ class RemoteActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mode = when (val m = intent.getStringExtra("mode")) { "gamepad", "voice", "air", "present" -> m; else -> "pad" }
+        mode = when (val m = intent.getStringExtra("mode")) { "gamepad", "voice", "air", "present", "media", "browser", "numpad" -> m; else -> "pad" }
         target = if (intent.getStringExtra("target") == "peer") "peer" else "pc"
         if (mode == "gamepad") requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val needsIme = mode == "pad" || mode == "voice"
+        val needsIme = mode == "pad" || mode == "voice" || mode == "media" || mode == "browser" || mode == "numpad"
         if (needsIme) {
             @Suppress("DEPRECATION")
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -263,6 +263,9 @@ class RemoteActivity : ComponentActivity() {
                     "keyboard" -> host?.keyboard(true)
                     "padReset" -> core.remote.resetPad() // the gamepad's Keys › Reset
                     "keyboardOff" -> host?.keyboard(false)
+                    "mode:pad", "mode:media", "mode:browser", "mode:present", "mode:numpad" -> {
+                        mode = ev.removePrefix("mode:")
+                    }
                 }
             },
             sendOverride = sendFn,
@@ -281,10 +284,10 @@ class RemoteActivity : ComponentActivity() {
         } else setContentView(h.view)
     }
 
-    // The presentation remote: the volume keys go back (up) and forward (down) a slide, as on a clicker.
+    // Hardware volume keys: Presentation remote flips slides; Media/Browser remotes adjust PC volume.
     override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
         val dir = when (e.keyCode) { android.view.KeyEvent.KEYCODE_VOLUME_UP -> 1; android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> -1; else -> 0 }
-        if (mode != "present" || dir == 0) return super.dispatchKeyEvent(e)
+        if ((mode != "present" && mode != "media" && mode != "browser") || dir == 0) return super.dispatchKeyEvent(e)
         if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) host?.post(JSONObject().put("t", "volkey").put("dir", dir))
         return true
     }

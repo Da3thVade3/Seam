@@ -2174,7 +2174,9 @@ app.on('before-quit', () => {
   if (agentBridge) agentBridge.stop();
   if (fileShelf) fileShelf.shutdown();
   proximityLock?.shutdown();
+  if (ownSound && typeof ownSound.close === 'function') ownSound.close();
   require('../syscapture').shutdown(); // a speaker mute it made, given back
+  if (vdd && vdd.state && vdd.state.on) vdd.setOn(false).catch(() => {});
   if (web) web.shutdown();
   batteryAlerts.reset();
   if (mic) mic.shutdown();

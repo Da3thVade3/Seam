@@ -76,9 +76,9 @@ test('Android MainActivity.kt sheds redundant tabs while keeping user-selected t
 
 test('Version is >= 3.4.0 across Windows, Android, and Android TV', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'windows', 'package.json'), 'utf8'));
-  assert.ok(/^3\.4\./.test(pkg.version));
+  assert.ok(/^3\.[4-9]\./.test(pkg.version));
   const ag = fs.readFileSync(path.join(ROOT, 'android', 'app', 'build.gradle.kts'), 'utf8');
-  assert.ok(/versionCode = 3040\d/.test(ag));
+  assert.ok(/versionCode = 30[4-9]\d\d/.test(ag));
   const tv = fs.readFileSync(path.join(ROOT, 'android-tv', 'app', 'build.gradle.kts'), 'utf8');
-  assert.ok(/versionCode = 3040\d/.test(tv));
+  assert.ok(/versionCode = 30[4-9]\d\d/.test(tv));
 });

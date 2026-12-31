@@ -6,7 +6,12 @@ html, body {
 }
 button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0; touch-action: none; }
 button.down, button.on { background: var(--accent); border-color: var(--accent); }
-body:not(.pad) .pad-only, body:not(.gamepad) .game-only, body:not(.voice) .voice-only, body:not(.air) .air-only, body:not(.present) .present-only { display: none !important; }
+body:not(.pad) .pad-only, body:not(.gamepad) .game-only, body:not(.voice) .voice-only, body:not(.air) .air-only, body:not(.present) .present-only, body:not(.media) .media-only, body:not(.browser) .browser-only, body:not(.numpad) .numpad-only, body:not(.has-dock) .dock-only { display: none !important; }
+
+#mode-bar { position: fixed; top: 48px; left: 0; right: 0; height: 40px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; box-sizing: border-box; background: #121215; border-bottom: 1px solid var(--line); overflow-x: auto; touch-action: pan-x; scrollbar-width: none; z-index: 2; }
+#mode-bar::-webkit-scrollbar { display: none; }
+#mode-bar button { flex: 1 0 auto; height: 30px; padding: 0 12px; font-size: 13px; font-weight: 600; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--muted); touch-action: pan-x; }
+#mode-bar button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 #top { position: fixed; top: 0; left: 0; right: 0; height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; box-sizing: border-box; background: var(--card); z-index: 2; }
 #name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -19,7 +24,7 @@ body:not(.pad) .pad-only, body:not(.gamepad) .game-only, body:not(.voice) .voice
 
 /* ---- touchpad ---- */
 body.pad { touch-action: manipulation; }
-#pad-view { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; box-sizing: border-box; }
+#pad-view { position: fixed; top: 88px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; box-sizing: border-box; }
 #kbd-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--accent); box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.2); }
 #kbd-bar[hidden] { display: none; }
 #kbd { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; background: transparent; color: var(--text); font: 16px system-ui, sans-serif; padding: 0 8px; user-select: text; -webkit-user-select: text; touch-action: auto; }
@@ -169,7 +174,7 @@ body.voice { touch-action: auto; }
 @media (orientation: landscape) { #air-view { grid-template: 1fr 64px / 1fr 80px; } }
 
 /* ---- presentation remote: Next big under the thumb, Previous above it, the pointer at the bottom ---- */
-#present-view { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: grid; gap: 10px; padding: 10px 12px 14px; box-sizing: border-box;
+#present-view { position: fixed; top: 88px; left: 0; right: 0; bottom: 0; display: grid; gap: 10px; padding: 10px 12px 14px; box-sizing: border-box;
   grid-template: "row row" 48px "timer timer" 64px "prev prev" 1fr "next next" 2fr "point point" 72px / 1fr 1fr; }
 #p-row { grid-area: row; display: flex; gap: 8px; }
 #p-row button { flex: 1; font-size: 14px; touch-action: manipulation; }
@@ -189,3 +194,33 @@ body.voice { touch-action: auto; }
 #motion-ask[hidden] { display: none; }
 #motion-ask p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 #motion-ask button { height: 40px; padding: 0 18px; background: var(--accent); border-color: var(--accent); touch-action: manipulation; }
+
+/* ---- Remote Mouse-style Media, Browser/TV & Numpad remotes ---- */
+#media-view, #browser-view, #numpad-view { position: fixed; top: 88px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 14px; box-sizing: border-box; overflow-y: auto; touch-action: pan-y; }
+.rm-card { background: var(--pad); border: 1px solid var(--line); border-radius: 18px; padding: 12px; }
+.rm-transport { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 12px; }
+.rm-transport button { width: 68px; height: 68px; border-radius: 50%; font-size: 24px; touch-action: manipulation; }
+.rm-transport button.rm-play { width: 92px; height: 92px; font-size: 34px; background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 6px 20px rgba(10, 132, 255, 0.35); }
+.rm-row-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.rm-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rm-row-4 button, .rm-row-3 button { height: 48px; font-size: 13.5px; font-weight: 600; border-radius: 14px; touch-action: manipulation; }
+.rm-row-4 button:active, .rm-row-3 button:active, .rm-transport button:active, .rm-vol-btns button:active, .rm-dpad button:active, .rm-numpad button:active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rm-vol-card { display: flex; flex-direction: column; gap: 10px; }
+.rm-vol-head { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.rm-vol-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rm-vol-btns button { height: 46px; font-size: 16px; font-weight: 600; border-radius: 13px; touch-action: manipulation; }
+#m-vol-slider { width: 100%; accent-color: var(--accent); touch-action: manipulation; }
+
+.rm-dpad { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 8px; width: min(240px, 64vw); height: min(240px, 64vw); margin: 2px auto; flex: none; }
+.rm-dpad button { font-size: 20px; font-weight: 700; border-radius: 18px; touch-action: manipulation; }
+.rm-dpad .dp-up { grid-area: 1 / 2; }
+.rm-dpad .dp-left { grid-area: 2 / 1; }
+.rm-dpad .dp-ok { grid-area: 2 / 2; border-radius: 50%; background: var(--accent); border-color: var(--accent); color: #fff; font-size: 18px; }
+.rm-dpad .dp-right { grid-area: 2 / 3; }
+.rm-dpad .dp-down { grid-area: 3 / 2; }
+#mini-pad { flex: 1; min-height: 76px; border-radius: 16px; background: var(--pad); border: 1px solid var(--line); display: grid; place-items: center; text-align: center; color: #6c6c70; font-size: 13px; padding: 10px; touch-action: none; }
+
+.rm-numpad { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(52px, 1fr); gap: 8px; }
+.rm-numpad button { font-size: 20px; font-weight: 600; border-radius: 14px; touch-action: manipulation; }
+.rm-numpad .rm-enter { grid-row: span 2; background: var(--accent); border-color: var(--accent); color: #fff; font-size: 22px; }
+.rm-numpad .rm-zero { grid-column: span 2; }

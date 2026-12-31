@@ -21,7 +21,7 @@ const Portable = require('./portable');
 const ROOT = path.join(__dirname, '..'); // the package's external location, as the calls' (callaudio.js)
 const BIN = path.join(ROOT, 'windows-helper', 'bin');
 const PKG = 'TwinDesk.Shell';
-const PKG_VERSION = '1.0.0.0'; // as windows-helper/shellmenu/AppxManifest.xml
+const PKG_VERSION = '1.0.1.0'; // as windows-helper/shellmenu/AppxManifest.xml
 const KEY = 'HKCU\\Software\\TwinDesk\\ShellMenu';
 const ARCH = process.arch === 'arm64' ? 'arm64' : 'x64';
 

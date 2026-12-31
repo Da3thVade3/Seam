@@ -14,10 +14,10 @@
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap10 desktop4 desktop5 com rescap">
-  <Identity Name="TwinDesk.Shell" Publisher="CN=TwinDesk" Version="1.0.0.0" ProcessorArchitecture="@ARCH@"/>
+  <Identity Name="TwinDesk.Shell" Publisher="CN=TwinDesk" Version="1.0.1.0" ProcessorArchitecture="@ARCH@"/>
   <Properties>
-    <DisplayName>TwinDesk</DisplayName>
-    <PublisherDisplayName>TwinDesk</PublisherDisplayName>
+    <DisplayName>Seam Shell</DisplayName>
+    <PublisherDisplayName>Seam</PublisherDisplayName>
     <Logo>logo.png</Logo>
     <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
   </Properties>
@@ -34,7 +34,7 @@
   <Applications>
     <!-- An application is needed for its extensions; it has no entry in Start and is never started. -->
     <Application Id="Shell" Executable="windows-helper\bin\macshare-winhelper.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
-      <uap:VisualElements AppListEntry="none" DisplayName="TwinDesk" Description="TwinDesk in Explorer's menu" BackgroundColor="transparent"
+      <uap:VisualElements AppListEntry="none" DisplayName="Seam Shell" Description="Seam in Explorer's menu" BackgroundColor="transparent"
         Square150x150Logo="logo.png" Square44x44Logo="logo.png"/>
       <Extensions>
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
@@ -52,7 +52,7 @@
         </desktop4:Extension>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:SurrogateServer DisplayName="TwinDesk menu">
+            <com:SurrogateServer DisplayName="Seam menu">
               <com:Class Id="6F3B2A1E-8D4C-4B7A-9E21-5C3D7A1042B1" Path="windows-helper\bin\twindesk-shell-@ARCH@.dll" ThreadingModel="STA"/>
             </com:SurrogateServer>
           </com:ComServer>

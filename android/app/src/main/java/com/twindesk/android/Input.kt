@@ -348,6 +348,13 @@ class InputService : AccessibilityService() {
         return null
     }
 
+    // Attempt native clipboard paste into the currently focused editable field (e.g. Ctrl+Alt+V image paste).
+    fun pasteIntoFocused(): Boolean {
+        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        if (!node.isEditable) return false
+        return node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+    }
+
     // The field's text (not its hint, which some fields report as their text while empty).
     private fun text(node: AccessibilityNodeInfo): String =
         if (Build.VERSION.SDK_INT >= 26 && node.isShowingHintText) "" else node.text?.toString() ?: ""

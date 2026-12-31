@@ -23,6 +23,7 @@ class FileClip(core: Core) : Feature(core) {
     @Volatile var incoming: Offer? = null; private set // theirs
     @Volatile var ours: Pair<String, List<Files.Item>>? = null; private set // (id, items) copied here
     @Volatile var status = ""; private set
+    @Volatile private var autoAct = false // true when triggered via Ctrl+Alt+V (auto-paste image or open Share sheet)
 
     private val clipDir get() = File(core.ctx.cacheDir, "clip")
 
@@ -42,9 +43,10 @@ class FileClip(core: Core) : Feature(core) {
                     Notify.cancelFclip(core.ctx)
                 }
             }
-            // The Mac's paste shortcut while its keyboard is on the phone: its copied files onto our clipboard.
+            // The computer's paste shortcut while its keyboard is on the phone/tablet: fetch into clipboard and
+            // immediately paste (images into a focused input) or pop up the Android Share sheet (any file).
             Proto.T.FCLIP_KEY -> {
-                if (m.optString("action") == "paste") incoming?.let { fetch(it.id, save = false) }
+                if (m.optString("action") == "paste") incoming?.let { fetch(it.id, save = false, fromShortcut = true) }
             }
             Proto.T.FCLIP_PASTE -> {
                 val (id, items) = ours ?: return true
@@ -68,12 +70,13 @@ class FileClip(core: Core) : Feature(core) {
     private fun describe(o: Offer) = if (o.names.size == 1) o.names[0] else tr("{count} items", "count" to o.names.size)
 
     // "Copy to clipboard" / "Save to Downloads" on the computer's copy.
-    fun fetch(id: String, save: Boolean) {
+    fun fetch(id: String, save: Boolean, fromShortcut: Boolean = false) {
         val o = incoming
         if (o == null || o.id != id || !core.link.connected) {
             Notify.fclipReady(core.ctx, tr("Nothing to copy any more"), tr("Copy the files again on your computer."), null)
             return
         }
+        autoAct = fromShortcut && !save
         val from = core.host?.name ?: tr("your computer")
         if (save) {
             core.files.expect(id, Files.Target(true))
@@ -106,6 +109,18 @@ class FileClip(core: Core) : Feature(core) {
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList<Uri>(b.placed.map { it.first }))
         }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val doAuto = autoAct
+        autoAct = false
+        if (doAuto) {
+            val singleImage = b.placed.size == 1 && (b.placed[0].second ?: "").startsWith("image/")
+            val pasted = singleImage && (InputService.running?.pasteIntoFocused() == true)
+            if (!pasted) {
+                runCatching {
+                    val chooser = Intent.createChooser(share, describe(o)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    core.ctx.startActivity(chooser)
+                }
+            }
+        }
         Notify.fclipReady(core.ctx, tr("{what} copied", "what" to describe(o)), tr("Paste it in any app, or share it."), share)
         incoming = null
         core.changed()

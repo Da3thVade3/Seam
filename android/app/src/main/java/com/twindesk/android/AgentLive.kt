@@ -136,8 +136,25 @@ class AgentLive(core: Core) : Feature(core) {
         return false
     }
 
-    // Security Option 2: require BiometricPrompt (fingerprint / strong biometric or device screen lock)
-    // before ever sending "allow" back to the PC. Never allows 1-tap approval from the lock screen.
+    var requireBiometric: Boolean
+        get() = core.store.flag("agent.requireBiometric", true)
+        set(on) {
+            core.store.setFlag("agent.requireBiometric", on)
+            authError = ""
+            core.changed()
+        }
+
+    fun approve(activity: Activity?, id: String, summary: String) {
+        if (id.isEmpty()) return
+        if (!requireBiometric) {
+            reply(id, "allow")
+            return
+        }
+        if (activity != null) approveWithBiometric(activity, id, summary)
+    }
+
+    // Require BiometricPrompt (fingerprint / strong biometric or device screen lock) before sending
+    // "allow" back to the PC when requireBiometric is enabled.
     fun approveWithBiometric(activity: Activity, id: String, summary: String) {
         if (id.isEmpty()) return
         authError = ""

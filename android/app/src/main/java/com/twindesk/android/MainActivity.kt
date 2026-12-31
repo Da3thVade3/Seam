@@ -831,19 +831,22 @@ private fun AgentLiveCard(core: Core, v: Int) {
                     if (pending.detail.isNotEmpty()) {
                         Text(pending.detail, color = pal.muted, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
-                    Text(
-                        ag.authError.ifEmpty { tr("Fingerprint or screen lock required to approve") },
-                        color = if (ag.authError.isNotEmpty()) pal.bad else pal.muted,
-                        fontSize = 11.5.sp,
-                    )
+                    val needBio = ag.requireBiometric
+                    if (ag.authError.isNotEmpty() || needBio) {
+                        Text(
+                            ag.authError.ifEmpty { tr("Fingerprint or screen lock required to approve") },
+                            color = if (ag.authError.isNotEmpty()) pal.bad else pal.muted,
+                            fontSize = 11.5.sp,
+                        )
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { if (act != null) ag.approveWithBiometric(act, pending.id, pending.summary) },
+                            onClick = { ag.approve(act, pending.id, pending.summary) },
                             colors = ButtonDefaults.buttonColors(containerColor = pal.good, contentColor = Color.White),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier.weight(1f).height(40.dp),
                         ) {
-                            Text(tr("Verify & Approve"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(if (needBio) tr("Verify & Approve") else tr("Approve"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                         Button(
                             onClick = { ag.reply(pending.id, "deny") },
@@ -2505,7 +2508,7 @@ private fun GeneralPage(core: Core, v: Int) {
         SettingsSection("connections", tr("Connections"), tr("Reconnecting, network, Bluetooth, paired computers and Tailscale"), Ico.link, listOf(Color(0xFF5AC8FA), Color(0xFF0A84FF))),
         SettingsSection("permissions", tr("Permissions"), tr("What TwinDesk may use on this device"), Ico.shield, listOf(Color(0xFF5EE07A), Color(0xFF30B94D))),
         SettingsSection("unlock", tr("Unlock"), tr("Biometric unlock"), Ico.lock, listOf(Color(0xFFFFB340), Color(0xFFFF9500))),
-        SettingsSection("security", tr("Security"), tr("Banking apps"), Ico.shield, listOf(Color(0xFFFF6961), Color(0xFFFF3B30))),
+        SettingsSection("security", tr("Security"), tr("Banking apps & AI agent approvals"), Ico.shield, listOf(Color(0xFFFF6961), Color(0xFFFF3B30))),
         SettingsSection("appearance", tr("Appearance"), tr("Theme, accent colour and language"), Ico.display, listOf(Color(0xFFBF5AF2), Color(0xFF5E5CE6))),
     )
     if (tab.isEmpty() || sections.none { it.id == tab }) {
@@ -2646,6 +2649,16 @@ private fun GeneralPage(core: Core, v: Int) {
         NotifButtonsCard(core) // TwinDesk's notification: which buttons (QuickActions.kt)
     }
     if (tab == "security") {
+        MacCard(tr("AI agent approvals")) {
+            val ag = core.agent
+            SwitchRow(
+                tr("Require fingerprint to approve"),
+                if (ag.requireBiometric) tr("Ask for your fingerprint or screen lock before approving AI agent actions")
+                else tr("Off: approve AI agent actions with a single tap"),
+                ag.requireBiometric,
+                first = true,
+            ) { ag.requireBiometric = it }
+        }
         BankCard(core, v) // banking apps: debugging off and TwinDesk closes (BankGuard.kt)
     }
     if (tab == "appearance") {

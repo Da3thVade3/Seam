@@ -738,7 +738,8 @@ private fun AgentLiveCard(core: Core, v: Int) {
     }
     val stepSummary = if (ag.total > 0) "${ag.done}/${ag.total}" else ""
 
-    MacCard(tr("Antigravity Live")) {
+    val cardTitle = if (ag.agentLabel.isNotEmpty()) "${ag.agentLabel} Live" else tr("AI Agent Live")
+    MacCard(cardTitle) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

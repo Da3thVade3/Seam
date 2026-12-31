@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('macshare', {
   deviceDo: call('deviceDo'),
   agentReply: call('agentReply'), // Agent Live: Approve / Deny / Ask on PC
   setAgent: call('setAgent'), // Agent Live: phone approval mode
+  setAgentHook: call('setAgentHook'), // Agent Live: 1-click hook setup per AI agent
   iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js)
   setOverview: call('setOverview'),
   setChats: call('setChats'), // Messages: chat apps in one inbox // General › Overview: what it shows

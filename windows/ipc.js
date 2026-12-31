@@ -92,6 +92,7 @@ function setupIpc(ctx) {
   handle('deviceDo', (c) => c && typeof c === 'object' && ctx.devctl() && ctx.devctl().do(c)); // Overview: ring, lock, quick settings… (shared/devctl.js)
   handle('agentReply', (m) => m && typeof m === 'object' && ctx.agentBridge && ctx.agentBridge() && ctx.agentBridge().onReply(m, 'This PC'));
   handle('setAgent', (partial) => change('agent', partial));
+  handle('setAgentHook', (m) => m && typeof m.id === 'string' && ctx.agentBridge && ctx.agentBridge() && ctx.agentBridge().setAgentHook(m.id, !!m.enable));
   handle('copyText', (text) => typeof text === 'string' && text.length < 1000 && clipboard.writeText(text));
   // Activity copies a notification or a call. Text only, capped, never a path and never a shell.
   handle('copyLiteral', (text) => {

@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('macshare', {
   deviceDo: call('deviceDo'), // Overview: the selected device's controls
   agentReply: call('agentReply'), // Agent Live: Approve / Deny / Ask on PC
   setAgent: call('setAgent'), // Agent Live: phone approval mode
+  setAgentHook: call('setAgentHook'), // Agent Live: 1-click hook setup per AI agent
   setOverview: call('setOverview'), // General › Overview: what it shows
   setChats: call('setChats'), // Messages: chat apps in one inbox
   history: call('history'), // Keep history (shared/histkeeper.js)

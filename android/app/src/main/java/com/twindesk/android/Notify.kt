@@ -78,7 +78,7 @@ object Notify {
             description = tr("A new version of Seam on GitHub")
         })
         n.createNotificationChannel(NotificationChannel(CH_AGENT, tr("Agent live progress"), NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = tr("Live task progress from Antigravity on your computer")
+            description = tr("Live task progress from AI coding agents on your computer")
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
@@ -675,17 +675,17 @@ object Notify {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    fun agentAsk(ctx: Context, id: String, summary: String, detail: String, fromName: String) {
+    fun agentAsk(ctx: Context, id: String, summary: String, detail: String, fromName: String, agentName: String = "AI Agent") {
         val n = nm(ctx)
         if (n.getNotificationChannel(CH_AGENT_ASK) == null) channels(ctx)
         val body = if (detail.isNotEmpty()) "$summary\n$detail" else summary
         // Biometric-gated security: hide details on lock screen and never offer a 1-tap Approve
-        // broadcast action. Tapping Open / notification launches Seam Home where BiometricPrompt verifies
-        // the user before allowing; Deny stays 1-tap since blocking is always safe.
+        // broadcast action. Tapping Open / notification launches Seam Home where approval is confirmed;
+        // Deny stays 1-tap since blocking is always safe.
         val openHome = openAgentHome(ctx)
         val b = Notification.Builder(ctx, CH_AGENT_ASK)
             .setSmallIcon(R.drawable.ic_stat)
-            .setSubText("Antigravity · $fromName")
+            .setSubText("$agentName · $fromName")
             .setContentTitle(tr("Approve agent action?"))
             .setContentText(summary)
             .setStyle(Notification.BigTextStyle().bigText(body))
@@ -699,7 +699,7 @@ object Notify {
         runCatching { n.notify(ID_AGENT_ASK, b.build()) }
     }
 
-    fun agentDesktopAsk(ctx: Context, summary: String, detail: String, fromName: String) {
+    fun agentDesktopAsk(ctx: Context, summary: String, detail: String, fromName: String, agentName: String = "AI Agent") {
         val n = nm(ctx)
         if (n.getNotificationChannel(CH_AGENT_ASK) == null) channels(ctx)
         val body = if (detail.isNotEmpty()) "$summary\n$detail" else summary
@@ -713,7 +713,7 @@ object Notify {
         )
         val b = Notification.Builder(ctx, CH_AGENT_ASK)
             .setSmallIcon(R.drawable.ic_stat)
-            .setSubText("Antigravity · $fromName")
+            .setSubText("$agentName · $fromName")
             .setContentTitle(tr("Desktop approval needed"))
             .setContentText(summary)
             .setStyle(Notification.BigTextStyle().bigText(body))

@@ -11,6 +11,7 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const agentSetup = require('./agent-setup.js');
 
 const T_STATE = 'agent.state';
 const T_ASK = 'agent.ask';
@@ -21,6 +22,13 @@ const APPROVE_MODES = ['off', 'elevated', 'commands', 'all'];
 const APPROVAL_TIMEOUT_MS = 55000;
 const DONE_CLEAR_MS = 8000;
 
+const SHELL_TOOLS = new Set(['run_command', 'Bash', 'bash', 'run_shell_command', 'shell', 'execute_command', 'terminal', 'run_in_terminal', 'beforeShellExecution', 'pre_run_command']);
+const WRITE_TOOLS = new Set(['write_file', 'Write', 'create_file', 'write_to_file']);
+const EDIT_TOOLS = new Set(['edit_file', 'Edit', 'MultiEdit', 'NotebookEdit', 'replace', 'replace_file_content', 'multi_replace_file_content', 'pre_write_code', 'afterFileEdit']);
+const READ_TOOLS = new Set(['read_file', 'Read', 'view_file', 'pre_read_code', 'beforeReadFile']);
+const WEB_TOOLS = new Set(['search_web', 'WebSearch', 'WebFetch', 'google_web_search']);
+const SUBAGENT_TOOLS = new Set(['invoke_subagent', 'Task', 'Agent']);
+
 function trim(s, n = 140) {
   const v = String(s || '').replace(/\s+/g, ' ').trim();
   return v.length > n ? v.slice(0, n - 1) + '…' : v;
@@ -30,26 +38,28 @@ function summarizeTool(toolCall) {
   if (!toolCall || typeof toolCall !== 'object') return { tool: 'action', summary: 'Running agent action', detail: '' };
   const name = String(toolCall.name || 'action');
   const args = (toolCall.args && typeof toolCall.args === 'object') ? toolCall.args : {};
-  if (name === 'run_command') {
-    const cmd = trim(args.CommandLine || '', 180);
-    const sum = trim(args.toolSummary || '', 80);
+  const cmdStr = args.CommandLine || args.command || args.cmd || '';
+  const pathStr = args.Path || args.file_path || args.path || args.target_file || '';
+  if (SHELL_TOOLS.has(name)) {
+    const cmd = trim(cmdStr, 180);
+    const sum = trim(args.toolSummary || args.description || '', 80);
     return { tool: name, summary: sum || 'Run terminal command', detail: cmd };
   }
-  if (name === 'edit_file' || name === 'write_file') {
-    const base = args.Path ? path.basename(String(args.Path)) : 'file';
-    return { tool: name, summary: (name === 'write_file' ? 'Write ' : 'Edit ') + base, detail: trim(args.Path || '', 160) };
+  if (WRITE_TOOLS.has(name) || EDIT_TOOLS.has(name)) {
+    const base = pathStr ? path.basename(String(pathStr)) : 'file';
+    return { tool: name, summary: (WRITE_TOOLS.has(name) ? 'Write ' : 'Edit ') + base, detail: trim(pathStr, 160) };
   }
-  if (name === 'read_file') {
-    const base = args.Path ? path.basename(String(args.Path)) : 'file';
+  if (READ_TOOLS.has(name)) {
+    const base = pathStr ? path.basename(String(pathStr)) : 'file';
     return { tool: name, summary: 'Reading ' + base, detail: '' };
   }
-  if (name === 'search_web') {
-    return { tool: name, summary: 'Searching web', detail: trim(args.query || '', 120) };
+  if (WEB_TOOLS.has(name)) {
+    return { tool: name, summary: 'Searching web', detail: trim(args.query || args.url || '', 120) };
   }
-  if (name === 'invoke_subagent') {
-    return { tool: name, summary: 'Subagent: ' + trim(args.Role || args.TypeName || 'worker', 60), detail: '' };
+  if (SUBAGENT_TOOLS.has(name)) {
+    return { tool: name, summary: 'Subagent: ' + trim(args.Role || args.TypeName || args.description || 'worker', 60), detail: '' };
   }
-  return { tool: name, summary: name.replace(/_/g, ' '), detail: '' };
+  return { tool: name, summary: name.replace(/_/g, ' '), detail: trim(cmdStr || pathStr || '', 140) };
 }
 
 function normPath(p) {
@@ -79,18 +89,21 @@ function needsApproval(toolCall, mode, payload) {
   if (isSandboxBypass(toolCall)) return false; // handled via instant desktopAsk (0s laptop delay, zero double-prompt)
   const name = String(toolCall.name || '');
   const args = (toolCall.args && typeof toolCall.args === 'object') ? toolCall.args : {};
-  if (name === 'update_steps' || name === 'update_focus' || name === 'search_web') return false;
-  if (name === 'read_file') return isOutsideWorkspace(args.Path, payload);
-  if (mode === 'all') return name === 'run_command' || name === 'write_file' || name === 'edit_file';
+  const filePath = args.Path || args.file_path || args.path || args.target_file || '';
+  const cmd = String(args.CommandLine || args.command || args.cmd || '');
+  if (name === 'update_steps' || name === 'update_focus' || WEB_TOOLS.has(name)) return false;
+  if (READ_TOOLS.has(name)) return isOutsideWorkspace(filePath, payload);
+  const isShell = SHELL_TOOLS.has(name);
+  const isWriteOrEdit = WRITE_TOOLS.has(name) || EDIT_TOOLS.has(name);
+  if (mode === 'all') return isShell || isWriteOrEdit;
   if (mode === 'commands') {
-    if (name === 'run_command') return true;
-    if ((name === 'write_file' || name === 'edit_file') && isOutsideWorkspace(args.Path, payload)) return true;
+    if (isShell) return true;
+    if (isWriteOrEdit && isOutsideWorkspace(filePath, payload)) return true;
     return false;
   }
   // Default 'elevated': destructive commands inside workspace, or file edits/writes outside the active workspace.
-  if ((name === 'write_file' || name === 'edit_file') && isOutsideWorkspace(args.Path, payload)) return true;
-  if (name === 'run_command') {
-    const cmd = String(args.CommandLine || '');
+  if (isWriteOrEdit && isOutsideWorkspace(filePath, payload)) return true;
+  if (isShell) {
     if (/\b(rm|del|Remove-Item|git\s+push|git\s+reset|gh\s+workflow|gh\s+release|adb\s+.*install|shutdown|Stop-Process|taskkill)\b/i.test(cmd)) return true;
   }
   return false;
@@ -114,6 +127,8 @@ class AgentBridge {
   _empty() {
     return {
       active: false,
+      agent: '',
+      agentLabel: '',
       status: 'idle', // 'idle' | 'working' | 'waiting' | 'done' | 'error'
       title: '',
       focus: '',
@@ -121,8 +136,8 @@ class AgentBridge {
       done: 0,
       total: 0,
       progress: -1, // 0..100, or -1 indeterminate
-      pending: null, // { id, tool, summary, detail, expiresAt }
-      desktopAsk: null, // { id, tool, summary, detail, at } — BypassSandbox prompt shown on PC
+      pending: null, // { id, tool, summary, detail, expiresAt, agent, agentLabel }
+      desktopAsk: null, // { id, tool, summary, detail, at, agent, agentLabel } — BypassSandbox prompt shown on PC
       updatedAt: 0,
     };
   }
@@ -192,11 +207,18 @@ class AgentBridge {
     return true;
   }
 
+  setAgentHook(agentId, enable) {
+    const r = agentSetup.setAgentHook(agentId, enable);
+    if (this.onChange) this.onChange();
+    return r;
+  }
+
   view() {
     return {
       ...this.state,
       port: this.port,
       approveMode: this.approveMode(),
+      agents: agentSetup.listAgents(),
     };
   }
 
@@ -249,16 +271,26 @@ class AgentBridge {
     clearTimeout(this.clearTimer);
     this.clearTimer = null;
 
+    const agId = (payload && typeof payload.agent === 'string' && payload.agent) ? payload.agent : (this.state.agent || 'antigravity');
+    const agLabel = (payload && typeof payload.agentLabel === 'string' && payload.agentLabel)
+      ? payload.agentLabel
+      : (agentSetup.LABELS[agId] || this.state.agentLabel || 'Antigravity');
+
     if (payload && payload.lastUserInput && !this.state.title) {
       this.state.title = trim(payload.lastUserInput, 90);
     }
 
     if (ev === 'SessionStart') {
       this.state = this._empty();
+      this.state.agent = agId;
+      this.state.agentLabel = agLabel;
       this.state.updatedAt = Date.now();
       this._push();
       return;
     }
+
+    this.state.agent = agId;
+    this.state.agentLabel = agLabel;
 
     if (ev === 'PreInvocation') {
       if (payload.lastUserInput) this.state.title = trim(payload.lastUserInput, 90);
@@ -349,7 +381,7 @@ class AgentBridge {
       this.state.active = true;
       this.state.status = 'waiting';
       this.state.focus = 'Desktop approval needed: ' + info.summary;
-      this.state.desktopAsk = { id, tool: info.tool, summary: info.summary, detail: info.detail, at: Date.now() };
+      this.state.desktopAsk = { id, tool: info.tool, summary: info.summary, detail: info.detail, at: Date.now(), agent: this.state.agent || 'antigravity', agentLabel: this.state.agentLabel || 'Antigravity' };
       this.state.updatedAt = Date.now();
       console.log(`[agent-bridge] desktop_ask ${id}: ${info.summary}`);
       this._push(false, true);
@@ -375,6 +407,8 @@ class AgentBridge {
       tool: item.info.tool,
       summary: item.info.summary,
       detail: item.info.detail,
+      agent: this.state.agent || 'antigravity',
+      agentLabel: this.state.agentLabel || 'Antigravity',
       expiresAt: Date.now() + APPROVAL_TIMEOUT_MS,
     };
     this.state.active = true;
@@ -451,7 +485,7 @@ class AgentBridge {
       mode = 'normal';
     }
 
-    const label = `Antigravity · ${this.state.focus || 'Working…'}`;
+    const label = `${this.state.agentLabel || 'AI Agent'} · ${this.state.focus || 'Working…'}`;
     if (hasVisibleMain) {
       this._destroyProgWin();
       try {

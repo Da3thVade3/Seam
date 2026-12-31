@@ -74,6 +74,7 @@ function setupIpc(ctx) {
   handle('deviceDo', (c) => c && typeof c === 'object' && ctx.devctl() && ctx.devctl().do(c)); // Overview: ring, lock, quick settings… (shared/devctl.js)
   handle('agentReply', (m) => m && typeof m === 'object' && ctx.agentBridge && ctx.agentBridge() && ctx.agentBridge().onReply(m, 'This PC'));
   handle('setAgent', (partial) => change('agent', partial));
+  handle('setAgentHook', (m) => m && typeof m.id === 'string' && ctx.agentBridge && ctx.agentBridge() && ctx.agentBridge().setAgentHook(m.id, !!m.enable));
   // A chat's answer (Messages' chat apps: shared/chats.js) or a notification's.
   handle('importCancel', () => ctx.explorer && ctx.explorer() && ctx.explorer().cancel()); // Phone Files: stop importing into Explorer's folder
   handle('history', (r) => { if (r && typeof r === 'object' && ctx.history) ctx.history(r); });

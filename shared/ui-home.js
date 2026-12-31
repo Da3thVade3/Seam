@@ -55,7 +55,8 @@
       const { el, api } = UI;
       const t = (...args) => I18n.t(...args);
 
-      // 0. Antigravity Live Card (agent progress, step checklist & remote approval controls)
+      // 0. AI Agents Live Card (Antigravity, Claude Code, Cursor, Gemini CLI, Windsurf, Copilot, Codex)
+      const agTitle = el('span', { class: 'seam-sec-title', text: t('AI Agents Live') });
       const agBadge = el('span', { class: 'seam-qa-badge' });
       const agMode = el('select', { class: 'select', attrs: { 'aria-label': t('Phone approval mode') }, style: 'max-width:210px;font-size:12px;padding:4px 8px' }, [
         el('option', { attrs: { value: 'elevated' }, text: t('Phone approve: Elevated') }),
@@ -66,7 +67,7 @@
       agMode.onchange = () => api.setAgent && api.setAgent({ approveMode: agMode.value });
       const agHead = el('div', { class: 'seam-sec-head' }, [
         el('div', { style: 'display:flex;align-items:center;gap:8px' }, [
-          el('span', { class: 'seam-sec-title', text: t('Antigravity Live') }),
+          agTitle,
           agBadge,
         ]),
         agMode,
@@ -85,7 +86,8 @@
         agAskBtns,
       ]);
       agAskBox.hidden = true;
-      const agCard = el('div', { class: 'card seam-home-card keep-on' }, [agHead, agFocus, agBarTrack, agSteps, agAskBox]);
+      const agHooksRow = el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--border,rgba(128,128,140,.18))' });
+      const agCard = el('div', { class: 'card seam-home-card keep-on' }, [agHead, agFocus, agBarTrack, agSteps, agAskBox, agHooksRow]);
 
       // 1. Connected Devices Hero Card
       const devList = el('div', { class: 'seam-dev-strip' });
@@ -241,13 +243,15 @@
           agCard.hidden = false;
           if (ag.approveMode && agMode.value !== ag.approveMode) agMode.value = ag.approveMode;
           const agKey = JSON.stringify({
-            active: ag.active, status: ag.status, title: ag.title, focus: ag.focus,
+            active: ag.active, agent: ag.agent, agentLabel: ag.agentLabel, status: ag.status, title: ag.title, focus: ag.focus,
             done: ag.done, total: ag.total, progress: ag.progress, steps: ag.steps,
             pending: ag.pending ? { id: ag.pending.id, summary: ag.pending.summary, detail: ag.pending.detail } : null,
+            agents: Array.isArray(ag.agents) ? ag.agents.map((x) => [x.id, x.connected, x.installed]) : [],
           });
           if (agKey !== lastAgKey) {
             lastAgKey = agKey;
             const live = ag.active || !!ag.pending;
+            agTitle.textContent = (live && ag.agentLabel) ? `${ag.agentLabel} Live` : t('AI Agents Live');
             const badgeText = ag.status === 'waiting' ? t('APPROVAL')
               : ag.status === 'done' ? t('DONE')
                 : ag.status === 'error' ? t('ERROR')
@@ -257,7 +261,7 @@
             const pctStr = ag.total > 0 ? ` (${ag.done}/${ag.total})` : '';
             agFocus.textContent = live || ag.status === 'done' || ag.status === 'error'
               ? `${ag.focus || ag.title || t('Working…')}${pctStr}`
-              : t('Syncs live task progress to your phone, tablet, and Mac Island taskbar.');
+              : t('Click any AI coding agent below to sync its live progress & phone approvals.');
             agBarTrack.hidden = !(live || ag.status === 'done');
             const pct = ag.progress >= 0 ? ag.progress : (live ? 35 : 0);
             agBarFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
@@ -287,6 +291,22 @@
               );
             } else {
               agAskBox.hidden = true;
+            }
+            const agents = Array.isArray(ag.agents) ? ag.agents : [];
+            agHooksRow.hidden = !agents.length;
+            if (agents.length) {
+              agHooksRow.replaceChildren(...agents.map((a) => {
+                const b = el('button', {
+                  class: 'btn small' + (a.connected ? ' primary' : ''),
+                  attrs: { type: 'button', title: a.connected ? t('Connected — click to disconnect {name}', { name: a.label }) : t('Click to connect {name} hooks', { name: a.label }) },
+                  style: 'display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 9px;opacity:' + (a.connected || a.installed ? '1' : '0.7'),
+                }, [
+                  el('span', { style: 'width:6px;height:6px;border-radius:50%;background:' + (a.connected ? '#30d158' : a.installed ? 'var(--muted,#8e94a0)' : 'rgba(128,128,140,.4)') }),
+                  el('span', { text: a.label, attrs: { 'data-literal': '' } }),
+                ]);
+                b.onclick = () => api.setAgentHook && api.setAgentHook({ id: a.id, enable: !a.connected });
+                return b;
+              }));
             }
           }
         }

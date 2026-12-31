@@ -26,6 +26,7 @@ class AgentLive(core: Core) : Feature(core) {
     )
 
     @Volatile var active: Boolean = false; private set
+    @Volatile var agentLabel: String = ""; private set
     @Volatile var status: String = "idle"; private set
     @Volatile var title: String = ""; private set
     @Volatile var focus: String = ""; private set
@@ -43,6 +44,8 @@ class AgentLive(core: Core) : Feature(core) {
         when (t) {
             "agent.state" -> {
                 active = m.optBoolean("active", false)
+                val lbl = m.optString("agentLabel", "")
+                if (lbl.isNotEmpty()) agentLabel = lbl
                 status = m.optString("status", "idle")
                 title = m.optString("title", "")
                 focus = m.optString("focus", "")
@@ -106,6 +109,8 @@ class AgentLive(core: Core) : Feature(core) {
                     authError = ""
                     active = true
                     status = "waiting"
+                    val lbl = m.optString("agentLabel", "")
+                    if (lbl.isNotEmpty()) agentLabel = lbl
                     if (m.optString("title", "").isNotEmpty()) title = m.optString("title", "")
                     focus = "Approval needed: ${p.summary}"
                     syncNotifications(forceAsk = true)
@@ -125,6 +130,8 @@ class AgentLive(core: Core) : Feature(core) {
                     desktopAsk = da
                     active = true
                     status = "waiting"
+                    val lbl = m.optString("agentLabel", "")
+                    if (lbl.isNotEmpty()) agentLabel = lbl
                     if (m.optString("title", "").isNotEmpty()) title = m.optString("title", "")
                     focus = "Desktop approval needed: ${da.summary}"
                     syncNotifications(forceAsk = true)
@@ -242,18 +249,19 @@ class AgentLive(core: Core) : Feature(core) {
 
     private fun syncNotifications(forceAsk: Boolean = false) {
         val hostName = core.host?.name ?: "PC"
+        val agName = agentLabel.ifEmpty { "AI Agent" }
         val p = pending
         val da = desktopAsk
         if (p != null) {
             if (forceAsk || lastAskNotifiedId != p.id) {
                 lastAskNotifiedId = p.id
-                Notify.agentAsk(core.ctx, p.id, p.summary, p.detail, hostName)
+                Notify.agentAsk(core.ctx, p.id, p.summary, p.detail, hostName, agName)
             }
         } else if (da != null) {
             val key = "desk:" + da.id
             if (forceAsk || lastAskNotifiedId != key) {
                 lastAskNotifiedId = key
-                Notify.agentDesktopAsk(core.ctx, da.summary, da.detail, hostName)
+                Notify.agentDesktopAsk(core.ctx, da.summary, da.detail, hostName, agName)
             }
         } else {
             lastAskNotifiedId = ""
@@ -264,7 +272,7 @@ class AgentLive(core: Core) : Feature(core) {
             active || p != null || da != null -> {
                 Notify.agentProgress(
                     ctx = core.ctx,
-                    title = title.ifEmpty { "Antigravity · $hostName" },
+                    title = title.ifEmpty { "$agName · $hostName" },
                     focus = focus.ifEmpty { "Working…" },
                     done = done,
                     total = total,
@@ -275,7 +283,7 @@ class AgentLive(core: Core) : Feature(core) {
             status == "done" -> {
                 Notify.agentDone(
                     ctx = core.ctx,
-                    title = title.ifEmpty { "Antigravity · $hostName" },
+                    title = title.ifEmpty { "$agName · $hostName" },
                     text = focus.ifEmpty { "Task complete" },
                 )
             }

@@ -286,26 +286,34 @@ html[dir="rtl"] #titlebar .peer {
   background: var(--muted);
 }
 
-/* Full-width page header across the entire content pane */
+/* Fluid full-width content container aligned consistently at any window size */
 #pages {
-  max-width: none;
+  max-width: 1120px;
   width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
   padding-top: 0;
 }
 
 .page-head {
-  margin-left: -28px;
-  margin-right: -28px;
-  padding-left: 28px;
-  padding-right: 28px;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  min-width: 0;
+}
+.page-head .titles {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
-/* Pin all page headers to the top consistently */
+/* Keep page headers cleanly in flow below the sticky sub-tab pill bar */
 .page .page-head {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  background: var(--content);
+  position: static;
+  background: transparent;
 }
 
 .glass .page .page-head {

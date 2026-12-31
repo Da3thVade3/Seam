@@ -223,12 +223,19 @@
   background: var(--m3-surface);
 }
 .m3 #pages {
-  padding: 12px 32px 40px;
-  max-width: 960px;
+  padding: 12px clamp(16px, 2.6vw, 32px) 40px;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
 }
 .m3 .page-head {
-  padding: 20px 0 18px;
+  margin: 0;
+  padding: 18px 0 16px;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  box-sizing: border-box;
 }
 .m3 .page-head h1 {
   font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
@@ -529,8 +536,9 @@
 .m3 #pages,
 #pages {
   padding: 12px clamp(16px, 2.6vw, 32px) 40px;
-  max-width: 1040px;
+  max-width: 1120px;
   width: 100%;
+  margin: 0 auto;
   box-sizing: border-box;
 }
 
@@ -541,6 +549,8 @@
   align-items: center;
   gap: 8px;
   padding: 12px clamp(16px, 2.6vw, 32px) 10px;
+  max-width: 1120px;
+  margin: 0 auto;
   width: 100%;
   box-sizing: border-box;
   overflow-x: auto;

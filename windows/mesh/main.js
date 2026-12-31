@@ -1869,7 +1869,9 @@ function isBoundsVisible(b, displays) {
   });
 }
 
+let mainCrashed = 0; // when the main window's page last crashed
 function createMainWindow() {
+  if (quitting) return;
   startupSeen = null; // General › Start at login as it is now (getStartup)
   const b = settings.windows.main || {};
   const es = require('electron').screen;
@@ -1889,6 +1891,9 @@ function createMainWindow() {
     minHeight: 480,
     title: 'Seam',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
+    frame: false,
+    titleBarStyle: 'hidden',
+    autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#2b2b2e' : '#e9e9ee',
     show: false,
     webPreferences: {
@@ -1898,8 +1903,19 @@ function createMainWindow() {
       sandbox: true,
     },
   });
+  require('../../shared/titlebar-main.js').attach(mainWin, require('electron'));
   mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: modulesAtStart.join(',') } });
   const win = mainWin;
+  // Its page crashed: the window would stay, dead, and be the one shown whenever it's asked for (#949). It goes, and
+  // if it was in view a new one takes its place, once a minute at most: a page that keeps crashing waits to be asked for.
+  win.webContents.once('render-process-gone', () => setImmediate(() => { // not from within its own event
+    if (quitting || win.isDestroyed()) return;
+    const again = win.isVisible() && !win.isMinimized() && Date.now() - mainCrashed > 60000;
+    mainCrashed = Date.now();
+    if (mainWin === win) saveBounds(); // destroy() skips 'close'
+    win.destroy();
+    if (again && !mainWin) createMainWindow();
+  }));
   let shown = false;
   const show = () => {
     if (shown || win.isDestroyed()) return;

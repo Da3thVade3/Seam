@@ -8,8 +8,8 @@
 //   Windows: the adapter's own name (Wi-Fi, WLAN, Ethernet 2…), as os.networkInterfaces gives it.
 'use strict';
 
-const os = require('os');
 const fs = require('fs');
+const Ifaces = require('./ifaces.js');
 
 const v4 = (a) => {
   const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(String(a || '').replace(/^::ffff:/, ''));
@@ -17,7 +17,7 @@ const v4 = (a) => {
 };
 
 // The name of the local interface on the same subnet as `address` ('' none: Bluetooth, a route).
-function ifaceFor(address, ifaces = os.networkInterfaces()) {
+function ifaceFor(address, ifaces = Ifaces.interfaces()) {
   const peer = v4(address);
   if (peer == null) return '';
   for (const [name, list] of Object.entries(ifaces || {})) {

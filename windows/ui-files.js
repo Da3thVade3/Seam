@@ -43,15 +43,15 @@ UI.tab({
     window.addEventListener('dragover', (e) => e.preventDefault());
     window.addEventListener('drop', (e) => e.preventDefault());
 
-    // Copy and paste files with shortcuts
-    const keysSw = sw(I18n.t('Copy and paste files'), (v) => api.setFiles({ shortcuts: v }));
+    // Copy and paste files with shortcuts (enables Send/Receive automatically when turned on)
+    const keysSw = sw(I18n.t('Copy and paste files'), (v) => api.setFiles(v ? { shortcuts: true, dropToMac: true, acceptFromMac: true } : { shortcuts: false }));
     const copyRec = UI.keyRecorder((v) => api.setFiles({ copyKeys: v }));
     const pasteRec = UI.keyRecorder((v) => api.setFiles({ pasteKeys: v }));
     const keysRow = UI.row(I18n.t('Copy and paste files'), '', [keysSw], { literal: true });
     const copyRow = UI.row(I18n.t('Copy'), '', [copyRec]);
     const pasteRow = UI.row(I18n.t('Paste'), '', [pasteRec], { literal: true });
 
-    const edgeDrag = sw(I18n.t('Drag files across the screen edge'), (v) => api.setFiles({ edgeDrag: v }));
+    const edgeDrag = sw(I18n.t('Drag files across the screen edge'), (v) => api.setFiles(v ? { edgeDrag: true, dropToMac: true, acceptFromMac: true } : { edgeDrag: false }));
     const edgeRow = UI.row(I18n.t('Drag files across screen edge'), '', [edgeDrag]);
     // Unencrypted file transfers (shared/fastfile.js fxPlain): the switch is on while they're encrypted.
     const encrypt = sw(I18n.t('Encrypt file transfers'), (v) => api.setFiles({ plain: !v }));

@@ -196,7 +196,7 @@ function normalize(s) {
         .filter(([k, v]) => /^[A-Za-z0-9._-]{1,64}$/.test(k) && /^[0-9a-f]{64}$/.test(v)).slice(0, 32)),
     },
     files: {
-      dropToMac: bool(files.dropToMac, false),
+      dropToMac: bool(files.dropToMac, true),
       shelf: bool(files.shelf, false), // File Shelf: shake a dragged file to open it (shared/shelf-watch.js)
       clipReceived: bool(files.clipReceived, false), // Put received files on the clipboard (filerecv.js)
       outboxHours: [0, 1, 24, 168].includes(files.outboxHours) ? files.outboxHours : 24, // Keep files to send (shared/outbox.js), 0 = off
@@ -204,7 +204,7 @@ function normalize(s) {
       shareFolder: typeof files.shareFolder === 'string' ? files.shareFolder : '',
       mountMac: bool(files.mountMac, false),
       mountFrom: Array.isArray(files.mountFrom) ? files.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : 'all', // Multi-device: whose shared folders connect here (shared/smb-mesh.js)
-      acceptFromMac: bool(files.acceptFromMac, false), // files dragged from the Mac across the edge
+      acceptFromMac: bool(files.acceptFromMac, true), // files dragged from the Mac across the edge
       edgeDrag: bool(files.edgeDrag, false), // drag files/folders across the screen edge, both ways (drag.policy)
       // Copy and paste files with two global shortcuts (fclip.js)
       shortcuts: bool(files.shortcuts, false),

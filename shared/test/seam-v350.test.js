@@ -56,3 +56,22 @@ test('v3.5.0 PhoneBridge backs off failed wireless ADB retries and rate-limits A
     assert.match(src, /lastAdbEnableAt/);
   }
 });
+
+test('v3.5.0 samsung-dex supports One UI 9 DesktopModeTile as well as One UI 6/7 new_dex', async () => {
+  const { queryDex, setDex, DEX_TILE } = require('../samsung-dex.js');
+  const calls = [];
+  const fakeAdb = {
+    async shell(serial, cmd) {
+      calls.push(cmd);
+      if (cmd === 'settings get system new_dex') return { code: 0, out: 'null\n' };
+      if (cmd.includes('dumpsys activity service')) return { code: 0, out: 'QSTile$State[spec=custom(com.sec.android.app.launcher/com.honeyspace.dexservice.DesktopModeTile),label=DeX,state=1]' };
+      return { code: 0, out: '' };
+    },
+  };
+  const st = await queryDex(fakeAdb, 'R52W903XL4D');
+  assert.deepEqual(st, { supported: true, mode: 'tile', active: false });
+  const r = await setDex(fakeAdb, 'R52W903XL4D', true, st);
+  assert.equal(r.ok, true);
+  assert.equal(r.active, true);
+  assert.ok(calls.some((c) => c === `cmd statusbar click-tile ${DEX_TILE}`));
+});

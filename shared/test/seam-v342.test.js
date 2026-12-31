@@ -73,10 +73,8 @@ test('PhoneBridge _dropStale clears offline IP and zombie mDNS TLS entries and s
   for (const [label, src] of [['mesh', meshSrc], ['std', stdSrc]]) {
     assert.match(src, /_adb-tls-connect\._tcp/, `${label}: must clean zombie TLS offline entries`);
     assert.match(src, /async toggleNewDex\(enable\)/, `${label}: must expose toggleNewDex`);
-    assert.match(src, /com\.sec\.android\.app\.launcher/, `${label}: must switch to One UI Home for New DeX`);
+    assert.match(src, /samsung-dex\.js/, `${label}: must use shared Samsung DeX helper`);
     assert.match(src, /dexPrevHome/, `${label}: must save and restore custom launcher`);
-    assert.match(src, /settings put system new_dex 1/, `${label}: must enable new_dex`);
-    assert.match(src, /settings put system new_dex 0/, `${label}: must disable new_dex`);
   }
 
   // Verify IPC & UI wiring for 1-click Wi-Fi New DeX

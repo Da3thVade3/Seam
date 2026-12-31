@@ -447,7 +447,7 @@ class PhoneBridge extends EventEmitter {
     }
   }
 
-  // Samsung tablet New DeX detection (works over Wi-Fi ADB or USB ADB).
+  // Samsung tablet New DeX detection (supports One UI 6/7 new_dex and One UI 8/9 DesktopModeTile).
   async _checkDex(serial) {
     const ch = await this.adb.shell(serial, 'getprop ro.build.characteristics', { timeout: 4000 });
     const isTablet = !ch.code && /tablet/i.test(ch.out || '');
@@ -458,18 +458,16 @@ class PhoneBridge extends EventEmitter {
       }
       return;
     }
-    const cur = await this.adb.shell(serial, 'settings get system new_dex', { timeout: 4000 });
-    const val = (cur.out || '').trim();
-    const supported = !cur.code && (val === '0' || val === '1');
-    const active = supported && val === '1';
-    if (this.dex.supported !== supported || this.dex.active !== active) {
-      this.dex = { supported, active, busy: false };
+    const { queryDex } = require('../shared/samsung-dex.js');
+    const st = await queryDex(this.adb, serial);
+    if (this.dex.supported !== st.supported || this.dex.active !== st.active) {
+      this.dex = { supported: st.supported, active: st.active, busy: false };
       this.emit('change');
     }
   }
 
-  // 1-click Wi-Fi or USB New Samsung DeX toggle. Automatically switches custom launchers
-  // (e.g. com.manan.onelite) to One UI Home before enabling New DeX, and restores them on exit.
+  // 1-click Wi-Fi or USB Samsung DeX toggle (One UI 6/7 & One UI 8/9). Automatically switches custom
+  // launchers (e.g. com.manan.onelite) to One UI Home before enabling DeX, and restores them on exit.
   async toggleNewDex(enable) {
     const serial = this.serial;
     if (!serial) return { ok: false, error: 'Device ADB is not connected.' };
@@ -477,15 +475,14 @@ class PhoneBridge extends EventEmitter {
     this.dex = { ...this.dex, busy: true };
     this.emit('change');
     try {
-      const cur = await this.adb.shell(serial, 'settings get system new_dex', { timeout: 4000 });
-      const val = (cur.out || '').trim();
-      if (cur.code || (val !== '0' && val !== '1')) {
+      const { ONE_UI_HOME, queryDex, setDex } = require('../shared/samsung-dex.js');
+      const st = await queryDex(this.adb, serial);
+      if (!st.supported) {
         this.dex = { supported: false, active: false, busy: false };
         this.emit('change');
-        return { ok: false, error: 'New Samsung DeX is not available on this device.' };
+        return { ok: false, error: 'Samsung DeX is not available on this device.' };
       }
-      const wantOn = typeof enable === 'boolean' ? enable : val !== '1';
-      const ONE_UI_HOME = 'com.sec.android.app.launcher';
+      const wantOn = typeof enable === 'boolean' ? enable : !st.active;
       if (wantOn) {
         const role = await this.adb.shell(serial, 'cmd role get-role-holders --user 0 android.app.role.HOME', { timeout: 4000 });
         const holder = (!role.code ? (role.out || '').trim().split(/\s+/)[0] : '') || '';
@@ -493,18 +490,18 @@ class PhoneBridge extends EventEmitter {
           const sw = await this.adb.shell(serial, `cmd role add-role-holder --user 0 android.app.role.HOME ${ONE_UI_HOME}`, { timeout: 5000 });
           if (!sw.code) {
             this.dexPrevHome.set(serial, holder);
-            console.log(`[phone] ${serial}: switched HOME role from ${holder} to ${ONE_UI_HOME} for New DeX`);
+            console.log(`[phone] ${serial}: switched HOME role from ${holder} to ${ONE_UI_HOME} for DeX`);
             await new Promise((r) => setTimeout(r, 350));
           }
         }
-        const r = await this.adb.shell(serial, 'settings put system new_dex 1', { timeout: 4000 });
-        if (r.code) throw new Error((r.err || r.out || 'Failed to enable New DeX').trim());
+        const r = await setDex(this.adb, serial, true, st);
+        if (!r.ok) throw new Error(r.error);
         this.dex = { supported: true, active: true, busy: false };
         this.emit('change');
         return { ok: true, active: true };
       }
-      const r = await this.adb.shell(serial, 'settings put system new_dex 0', { timeout: 4000 });
-      if (r.code) throw new Error((r.err || r.out || 'Failed to exit New DeX').trim());
+      const r = await setDex(this.adb, serial, false, st);
+      if (!r.ok) throw new Error(r.error);
       const prevHome = this.dexPrevHome.get(serial);
       if (prevHome && /^[a-zA-Z0-9._]+$/.test(prevHome)) {
         await new Promise((r2) => setTimeout(r2, 400));

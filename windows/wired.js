@@ -229,10 +229,10 @@ class Wired extends EventEmitter {
     if (!this.autoDex || !this.autoDex()) return;
     const ch = await this.adb.shell(serial, 'getprop ro.build.characteristics', { timeout: 4000 });
     if (ch.code || !/tablet/i.test(ch.out || '')) return;
-    const cur = await this.adb.shell(serial, 'settings get system new_dex', { timeout: 4000 });
-    if (cur.code || (cur.out || '').trim() !== '0') return;
+    const { ONE_UI_HOME, queryDex, setDex } = require('../shared/samsung-dex.js');
+    const st = await queryDex(this.adb, serial);
+    if (!st.supported || st.active) return;
 
-    const ONE_UI_HOME = 'com.sec.android.app.launcher';
     let prevHome = '';
     const role = await this.adb.shell(serial, 'cmd role get-role-holders --user 0 android.app.role.HOME', { timeout: 4000 });
     const holder = (!role.code ? (role.out || '').trim().split(/\s+/)[0] : '') || '';
@@ -245,10 +245,12 @@ class Wired extends EventEmitter {
       }
     }
 
-    const r = await this.adb.shell(serial, 'settings put system new_dex 1', { timeout: 4000 });
-    if (!r.code) {
+    const r = await setDex(this.adb, serial, true, st);
+    if (r.ok) {
       this.dexStarted.set(serial, { prevHome });
-      console.log(`[wired] ${serial}: started New Samsung DeX on USB connect`);
+      if (!this.dexModes) this.dexModes = new Map();
+      this.dexModes.set(serial, st.mode);
+      console.log(`[wired] ${serial}: started New Samsung DeX on USB connect (${st.mode})`);
     } else if (prevHome) {
       await this.adb.shell(serial, `cmd role add-role-holder --user 0 android.app.role.HOME ${prevHome}`, { timeout: 4000 });
     }
@@ -259,12 +261,15 @@ class Wired extends EventEmitter {
     if (!info) return;
     this.dexStarted.delete(usbSerial);
     if (!this.autoDex || !this.autoDex()) return;
+    const { setDex } = require('../shared/samsung-dex.js');
     const others = (allDevs || []).filter((d) => d.state === 'device' && !isUsb(d.serial));
     for (const d of others) {
       const sn = await this.adb.shell(d.serial, 'getprop ro.serialno', { timeout: 3000 });
       if (!sn.code && (sn.out || '').trim() === usbSerial) {
-        const r = await this.adb.shell(d.serial, 'settings put system new_dex 0', { timeout: 4000 });
-        if (!r.code) console.log(`[wired] ${usbSerial}: exited New Samsung DeX on USB unplug (via ${d.serial})`);
+        const savedMode = this.dexModes && this.dexModes.get(usbSerial);
+        if (this.dexModes) this.dexModes.delete(usbSerial);
+        const r = await setDex(this.adb, d.serial, false, savedMode === 'setting' ? { supported: true, mode: 'setting', active: true } : undefined);
+        if (r.ok) console.log(`[wired] ${usbSerial}: exited New Samsung DeX on USB unplug (via ${d.serial})`);
         if (info.prevHome && /^[a-zA-Z0-9._]+$/.test(info.prevHome)) {
           await new Promise((res) => setTimeout(res, 400));
           const rs = await this.adb.shell(d.serial, `cmd role add-role-holder --user 0 android.app.role.HOME ${info.prevHome}`, { timeout: 5000 });

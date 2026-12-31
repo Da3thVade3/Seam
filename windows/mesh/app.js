@@ -303,7 +303,7 @@
       const rtt = mine ? mine.rttMs : ph.connected && ph.connected.rttMs;
       const bat = mine ? mine.battery : info.battery;
       const chg = mine ? mine.charging : info.charging;
-      return (rtt != null ? t('{value} ms', { value: rtt }) : t('Connected')) + (bat != null ? ', ' + bat + '%' + (chg ? ' ⚡' : '') : '');
+      return (rtt != null ? t('{value} ms', { value: rtt }) : t('Connected')) + (bat != null ? ', ' + bat + '%' + (chg ? ' · ' + t('Charging') : '') : '');
     };
     const phones = ph.nearby.map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected, connecting: !!(ph.connecting && ph.connecting.id === d.id), sub: subOf(d) }));
     const tiles = M.buildTiles({ peers: s.peers || [], phones, transport: UI.via(s), cables: s.iosScreens || [] });

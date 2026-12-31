@@ -897,7 +897,7 @@ class PeerViewActivity : Activity(), SurfaceHolder.Callback {
             addCtrl("⌨") {
                 startActivity(Intent(this, RemoteActivity::class.java).putExtra("mode", "pad").putExtra("target", "peer"))
             }
-            addCtrl("🔒") { peer.peerDo("lock") }
+            addCtrl("Lock") { peer.peerDo("lock") }
             addCtrl("✕") { finish() }
             frame.addView(
                 bar,

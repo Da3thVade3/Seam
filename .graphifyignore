@@ -1,0 +1,23 @@
+# Exclude macOS, iOS, and Apple-only files from Seam's Graphify knowledge graph
+mac/
+mac-helper/
+ios/
+ios-signer/
+shared/airplay/
+shared/ios-*.js
+shared/iossign*.js
+shared/mac-*.js
+shared/ui-device-ios.js
+shared/ui-ios-sign.js
+shared/test/*mac*
+shared/test/*ios*
+shared/test/airplay*
+.github/assets/ios/
+.github/assets/mac-*.jpg
+.github/assets/phone-on-mac.jpg
+.github/assets/buttons/get-altstore.png
+.github/assets/buttons/get-brew.png
+.github/assets/buttons/get-dmg.png
+.github/assets/v30-iphone.jpg
+.github/assets/v30-web-iphone.jpg
+.github/assets/v30-airplay.jpg

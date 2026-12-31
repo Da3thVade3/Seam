@@ -242,6 +242,12 @@ class InputService : AccessibilityService() {
                 am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS))
                 return
             }
+            "MediaStop" -> {
+                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_STOP))
+                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_STOP))
+                return
+            }
+            "BrowserBack" -> { nav("back"); return }
         }
         val kc = when {
             code.length == 4 && code.startsWith("Key") && code[3] in 'A'..'Z' -> KeyEvent.KEYCODE_A + (code[3] - 'A')
@@ -259,6 +265,10 @@ class InputService : AccessibilityService() {
                 "ArrowDown" -> KeyEvent.KEYCODE_DPAD_DOWN
                 "Home" -> KeyEvent.KEYCODE_MOVE_HOME
                 "End" -> KeyEvent.KEYCODE_MOVE_END
+                "PageUp" -> KeyEvent.KEYCODE_PAGE_UP
+                "PageDown" -> KeyEvent.KEYCODE_PAGE_DOWN
+                "BrowserForward" -> KeyEvent.KEYCODE_FORWARD
+                "BrowserRefresh", "F5" -> KeyEvent.KEYCODE_REFRESH
                 "Minus" -> KeyEvent.KEYCODE_MINUS
                 "Equal" -> KeyEvent.KEYCODE_EQUALS
                 "BracketLeft" -> KeyEvent.KEYCODE_LEFT_BRACKET

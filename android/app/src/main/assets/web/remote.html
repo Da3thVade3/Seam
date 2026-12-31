@@ -10,21 +10,21 @@
 <body>
   <header id="top">
     <span id="name" data-i18n>Remote</span>
-    <button id="b-power" class="dock-only" aria-label="Power and controls">⚡</button>
+    <button id="b-power" class="dock-only icon-btn" aria-label="Power and controls"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></button>
     <button id="b-rotate" class="pad-only" aria-label="Rotate" data-i18n>Rotate</button>
     <button id="b-kbd" class="pad-only" aria-label="Keyboard" data-i18n>Keyboard</button>
     <button id="b-map" class="game-only" aria-label="Keys" data-i18n>Keys</button>
     <button id="b-edit" class="game-only" aria-label="Edit layout" data-i18n>Edit</button>
     <button id="v-clear" class="voice-only" aria-label="Clear" data-i18n>Clear</button>
-    <button id="b-close" aria-label="Close">✕</button>
+    <button id="b-close" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </header>
-  <!-- Remote Mouse-style mode switcher bar for portrait remotes -->
+  <!-- Mode switcher bar for portrait remotes -->
   <nav id="mode-bar" class="dock-only" aria-label="Remote modes">
-    <button type="button" data-mode="pad" data-i18n>Touchpad</button>
-    <button type="button" data-mode="media" data-i18n>Media</button>
-    <button type="button" data-mode="browser" data-i18n>Browser</button>
-    <button type="button" data-mode="numpad" data-i18n>Numpad</button>
-    <button type="button" data-mode="present" data-i18n>Slides</button>
+    <button type="button" data-mode="pad"><svg class="ic sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18M12 15v5"/></svg><span data-i18n>Touchpad</span></button>
+    <button type="button" data-mode="media"><svg class="ic sm" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg><span data-i18n>Media</span></button>
+    <button type="button" data-mode="browser"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span data-i18n>Browser</span></button>
+    <button type="button" data-mode="numpad"><svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4" rx="1"/><rect x="10" y="4" width="4" height="4" rx="1"/><rect x="16" y="4" width="4" height="4" rx="1"/><rect x="4" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16" y="10" width="4" height="4" rx="1"/><rect x="4" y="16" width="4" height="4" rx="1"/><rect x="10" y="16" width="4" height="4" rx="1"/><rect x="16" y="16" width="4" height="4" rx="1"/></svg><span data-i18n>Numpad</span></button>
+    <button type="button" data-mode="present"><svg class="ic sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span data-i18n>Slides</span></button>
   </nav>
   <div id="note" hidden><span id="note-text"></span><button id="note-on" hidden data-i18n>Turn on Remote</button></div>
 
@@ -165,97 +165,106 @@
 
   <!-- Media remote: YouTube, Netflix, Spotify, VLC -->
   <section id="media-view" class="media-only">
-    <div class="rm-card rm-transport">
-      <button type="button" data-key="MediaTrackPrevious" aria-label="Previous track">⏮</button>
-      <button type="button" class="rm-play" data-key="MediaPlayPause" aria-label="Play or Pause">⏯</button>
-      <button type="button" data-key="MediaTrackNext" aria-label="Next track">⏭</button>
-    </div>
-    <div class="rm-row-4">
-      <button type="button" data-key="KeyJ">⏪ 10s</button>
-      <button type="button" data-key="ArrowLeft">◂ 5s</button>
-      <button type="button" data-key="ArrowRight">5s ▸</button>
-      <button type="button" data-key="KeyL">10s ⏩</button>
+    <div class="rm-card rm-hero">
+      <div class="rm-transport">
+        <button type="button" class="rm-circle" data-key="MediaTrackPrevious" aria-label="Previous track"><svg class="ic lg" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
+        <button type="button" class="rm-play" data-key="MediaPlayPause" aria-label="Play or Pause"><svg class="ic xl" viewBox="0 0 24 24"><polygon points="5 4 14 12 5 20 5 4"/><line x1="17" y1="5" x2="17" y2="19"/><line x1="21" y1="5" x2="21" y2="19"/></svg></button>
+        <button type="button" class="rm-circle" data-key="MediaTrackNext" aria-label="Next track"><svg class="ic lg" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
+      </div>
+      <div class="rm-row-4 rm-seek">
+        <button type="button" data-key="KeyJ"><svg class="ic sm" viewBox="0 0 24 24"><path d="M11 19l-7-7 7-7M19 19l-7-7 7-7"/></svg><span>10s</span></button>
+        <button type="button" data-key="ArrowLeft"><svg class="ic sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>5s</span></button>
+        <button type="button" data-key="ArrowRight"><span>5s</span><svg class="ic sm" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button type="button" data-key="KeyL"><span>10s</span><svg class="ic sm" viewBox="0 0 24 24"><path d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg></button>
+      </div>
     </div>
     <div class="rm-card rm-vol-card">
-      <div class="rm-vol-head"><span data-i18n>Volume</span><span id="m-vol-val">50%</span></div>
-      <div class="rm-vol-btns">
-        <button type="button" data-key="AudioVolumeDown">🔉 −</button>
-        <button type="button" data-key="AudioVolumeMute">🔇</button>
-        <button type="button" data-key="AudioVolumeUp">🔊 +</button>
+      <div class="rm-vol-head">
+        <span class="rm-label"><svg class="ic sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span data-i18n>Volume</span></span>
+        <span id="m-vol-val">50%</span>
       </div>
       <input id="m-vol-slider" type="range" min="0" max="100" step="1" value="50">
+      <div class="rm-vol-btns">
+        <button type="button" data-key="AudioVolumeDown" aria-label="Volume down"><svg class="ic" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+        <button type="button" data-key="AudioVolumeMute" aria-label="Mute"><svg class="ic" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></button>
+        <button type="button" data-key="AudioVolumeUp" aria-label="Volume up"><svg class="ic" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
+      </div>
     </div>
-    <div class="rm-row-3">
-      <button type="button" data-key="Space">Space</button>
-      <button type="button" data-key="KeyF" data-i18n>Fullscreen</button>
-      <button type="button" data-key="KeyC" data-i18n>Captions</button>
-      <button type="button" data-key="KeyT" data-i18n>Theater</button>
-      <button type="button" data-key="KeyM" data-i18n>Mute video</button>
-      <button type="button" data-key="Escape">Esc</button>
+    <div class="rm-row-3 rm-tiles">
+      <button type="button" data-key="Space"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="5" rx="2"/></svg><span>Space</span></button>
+      <button type="button" data-key="KeyF"><svg class="ic" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span data-i18n>Fullscreen</span></button>
+      <button type="button" data-key="KeyC"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 13h4M13 13h4M7 9h2M11 9h6"/></svg><span data-i18n>Captions</span></button>
+      <button type="button" data-key="KeyT"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/></svg><span data-i18n>Theater</span></button>
+      <button type="button" data-key="KeyM"><svg class="ic" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg><span data-i18n>Mute video</span></button>
+      <button type="button" data-key="Escape"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Esc</span></button>
     </div>
   </section>
 
-  <!-- Browser & TV remote: D-pad + tabs + mini touchpad -->
+  <!-- Browser & TV remote: Nav + Tabs + Circular D-pad + Mini touchpad -->
   <section id="browser-view" class="browser-only">
-    <div class="rm-row-4">
-      <button type="button" data-combo="AltLeft+ArrowLeft">◀ Back</button>
-      <button type="button" data-combo="AltLeft+ArrowRight">Fwd ▶</button>
-      <button type="button" data-key="F5">↻ Reload</button>
-      <button type="button" data-combo="ControlLeft+KeyL">URL</button>
+    <div class="rm-card rm-stack">
+      <div class="rm-row-4">
+        <button type="button" data-key="BrowserBack"><svg class="ic sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span data-i18n>Back</span></button>
+        <button type="button" data-key="BrowserForward"><span data-i18n>Fwd</span><svg class="ic sm" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button type="button" data-key="BrowserRefresh"><svg class="ic sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span data-i18n>Reload</span></button>
+        <button type="button" data-combo="ControlLeft+KeyL"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>URL</span></button>
+      </div>
+      <div class="rm-row-4">
+        <button type="button" data-combo="ControlLeft+ShiftLeft+Tab"><svg class="ic sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>Tab</span></button>
+        <button type="button" data-combo="ControlLeft+Tab"><span>Tab</span><svg class="ic sm" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button type="button" data-combo="ControlLeft+KeyT"><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Tab</span></button>
+        <button type="button" data-combo="ControlLeft+KeyW"><svg class="ic sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Tab</span></button>
+      </div>
     </div>
-    <div class="rm-row-4">
-      <button type="button" data-combo="ControlLeft+ShiftLeft+Tab">◂ Tab</button>
-      <button type="button" data-combo="ControlLeft+Tab">Tab ▸</button>
-      <button type="button" data-combo="ControlLeft+KeyT">+ Tab</button>
-      <button type="button" data-combo="ControlLeft+KeyW">✕ Tab</button>
-    </div>
-    <div class="rm-dpad">
-      <button type="button" class="dp-up" data-key="ArrowUp" aria-label="Up">▲</button>
-      <button type="button" class="dp-left" data-key="ArrowLeft" aria-label="Left">◀</button>
+    <div class="rm-dpad-wheel">
+      <button type="button" class="dp-up" data-key="ArrowUp" aria-label="Up"><svg class="ic lg" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></button>
+      <button type="button" class="dp-left" data-key="ArrowLeft" aria-label="Left"><svg class="ic lg" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
       <button type="button" class="dp-ok" data-key="Enter">OK</button>
-      <button type="button" class="dp-right" data-key="ArrowRight" aria-label="Right">▶</button>
-      <button type="button" class="dp-down" data-key="ArrowDown" aria-label="Down">▼</button>
+      <button type="button" class="dp-right" data-key="ArrowRight" aria-label="Right"><svg class="ic lg" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button type="button" class="dp-down" data-key="ArrowDown" aria-label="Down"><svg class="ic lg" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
     <div class="rm-row-4">
-      <button type="button" data-key="PageUp">PgUp</button>
-      <button type="button" data-key="PageDown">PgDn</button>
-      <button type="button" data-combo="ControlLeft+Minus">Zoom −</button>
-      <button type="button" data-combo="ControlLeft+Equal">Zoom +</button>
+      <button type="button" data-key="PageUp"><svg class="ic sm" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg><span>PgUp</span></button>
+      <button type="button" data-key="PageDown"><svg class="ic sm" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg><span>PgDn</span></button>
+      <button type="button" data-combo="ControlLeft+Minus"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/></svg><span>Zoom</span></button>
+      <button type="button" data-combo="ControlLeft+Equal"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg><span>Zoom</span></button>
     </div>
     <div id="mini-pad"><span data-i18n>Mini touchpad · slide to move · tap to click</span></div>
   </section>
 
   <!-- Numpad & Windows shortcuts remote -->
   <section id="numpad-view" class="numpad-only">
-    <div class="rm-row-4">
-      <button type="button" data-combo="ControlLeft+KeyC">Copy</button>
-      <button type="button" data-combo="ControlLeft+KeyV">Paste</button>
-      <button type="button" data-combo="ControlLeft+KeyZ">Undo</button>
-      <button type="button" data-combo="ControlLeft+KeyY">Redo</button>
-    </div>
-    <div class="rm-row-4">
-      <button type="button" data-combo="AltLeft+Tab">Alt+Tab</button>
-      <button type="button" data-combo="MetaLeft+Tab">Tasks</button>
-      <button type="button" data-combo="MetaLeft+KeyD">Desktop</button>
-      <button type="button" data-combo="MetaLeft+ShiftLeft+KeyS">Snip</button>
+    <div class="rm-card rm-stack">
+      <div class="rm-row-4">
+        <button type="button" data-combo="ControlLeft+KeyC"><svg class="ic sm" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button>
+        <button type="button" data-combo="ControlLeft+KeyV"><svg class="ic sm" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Paste</span></button>
+        <button type="button" data-combo="ControlLeft+KeyZ"><svg class="ic sm" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg><span>Undo</span></button>
+        <button type="button" data-combo="ControlLeft+KeyY"><svg class="ic sm" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg><span>Redo</span></button>
+      </div>
+      <div class="rm-row-4">
+        <button type="button" data-combo="AltLeft+Tab"><svg class="ic sm" viewBox="0 0 24 24"><rect x="3" y="4" width="12" height="10" rx="2"/><rect x="9" y="10" width="12" height="10" rx="2"/></svg><span>Switch</span></button>
+        <button type="button" data-combo="MetaLeft+Tab"><svg class="ic sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Tasks</span></button>
+        <button type="button" data-combo="MetaLeft+KeyD"><svg class="ic sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Desktop</span></button>
+        <button type="button" data-combo="MetaLeft+ShiftLeft+KeyS"><svg class="ic sm" viewBox="0 0 24 24"><path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z" opacity="0"/><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/></svg><span>Snip</span></button>
+      </div>
     </div>
     <div class="rm-numpad">
-      <button type="button" data-key="NumpadDivide">÷</button>
-      <button type="button" data-key="NumpadMultiply">×</button>
-      <button type="button" data-key="NumpadSubtract">−</button>
-      <button type="button" data-key="Backspace">⌫</button>
+      <button type="button" class="rm-op" data-key="NumpadDivide">÷</button>
+      <button type="button" class="rm-op" data-key="NumpadMultiply">×</button>
+      <button type="button" class="rm-op" data-key="NumpadSubtract">−</button>
+      <button type="button" class="rm-op" data-key="Backspace" aria-label="Backspace"><svg class="ic" viewBox="0 0 24 24"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg></button>
       <button type="button" data-key="Numpad7">7</button>
       <button type="button" data-key="Numpad8">8</button>
       <button type="button" data-key="Numpad9">9</button>
-      <button type="button" data-key="NumpadAdd">+</button>
+      <button type="button" class="rm-op" data-key="NumpadAdd">+</button>
       <button type="button" data-key="Numpad4">4</button>
       <button type="button" data-key="Numpad5">5</button>
       <button type="button" data-key="Numpad6">6</button>
-      <button type="button" data-key="Tab">Tab</button>
+      <button type="button" class="rm-op rm-tab" data-key="Tab">Tab</button>
       <button type="button" data-key="Numpad1">1</button>
       <button type="button" data-key="Numpad2">2</button>
       <button type="button" data-key="Numpad3">3</button>
-      <button type="button" class="rm-enter" data-key="Enter">⏎</button>
+      <button type="button" class="rm-enter" data-key="Enter" aria-label="Enter"><svg class="ic lg" viewBox="0 0 24 24"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg></button>
       <button type="button" class="rm-zero" data-key="Numpad0">0</button>
       <button type="button" data-key="NumpadDecimal">.</button>
     </div>

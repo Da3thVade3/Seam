@@ -655,9 +655,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilesBrowse(peer: Pee
         items(list) { f ->
             val dir = f.optBoolean("dir")
             val p = if (path.isEmpty()) f.optString("name") else "$path/${f.optString("name")}"
-            Row(Modifier.fillMaxWidth().clickable(enabled = dir) { path = p }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable(enabled = dir) { path = p }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (dir) {
+                    androidx.compose.material3.Icon(
+                        lineIcon("folder", "M2.5 5.5A1.5 1.5 0 0 1 4 4h4l1.5 2H16a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"),
+                        contentDescription = null,
+                        tint = pal.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
                 Column(Modifier.weight(1f)) {
-                    Text((if (dir) "📁 " else "") + f.optString("name"), color = pal.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(f.optString("name"), color = pal.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (dir) Files.plural(f.optInt("n"), "item") else FileClip.size(f.optLong("size")), color = pal.muted, fontSize = 12.sp)
                 }
                 PButton(tr("Save")) {

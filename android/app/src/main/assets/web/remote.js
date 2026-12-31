@@ -61,7 +61,10 @@
     if (mouse) send({ t: down ? 'remote.md' : 'remote.mu', b: Number(mouse[1]) });
     else send({ t: down ? 'remote.kd' : 'remote.ku', code });
   }
-  const tapKey = (code) => { press(code, true); press(code, false); };
+  const tapKey = (code) => {
+    press(code, true);
+    setTimeout(() => press(code, false), 16);
+  };
   function releaseAll() {
     clutch.clear();
     for (const code of [...held.keys()]) { held.set(code, 1); press(code, false); }
@@ -350,18 +353,18 @@
     ['Task Mgr', ['ControlLeft', 'ShiftLeft', 'Escape']], ['Lock', ['MetaLeft', 'KeyL']],
     ['F1', 'F1'], ['F2', 'F2'], ['F3', 'F3'], ['F4', 'F4'], ['F5', 'F5'], ['F6', 'F6'],
     ['F7', 'F7'], ['F8', 'F8'], ['F9', 'F9'], ['F10', 'F10'], ['F11', 'F11'], ['F12', 'F12'],
-    ['⏯', 'MediaPlayPause'], ['⏮', 'MediaTrackPrevious'], ['⏭', 'MediaTrackNext'],
+    ['Play', 'MediaPlayPause'], ['Prev', 'MediaTrackPrevious'], ['Next', 'MediaTrackNext'],
     ['Vol −', 'AudioVolumeDown'], ['Vol +', 'AudioVolumeUp'], ['Mute', 'AudioVolumeMute'],
   ];
   const PEER_MODS = [
-    ['◀', 'nav:back'], ['●', 'nav:home'], ['▢', 'nav:recents'], ['🔔', 'nav:notifs'],
+    ['Back', 'nav:back'], ['Home', 'nav:home'], ['Apps', 'nav:recents'], ['Notifs', 'nav:notifs'],
     ['Ctrl', 'ControlLeft', true], ['Shift', 'ShiftLeft', true], ['⌫', 'Backspace'], ['⏎', 'Enter'],
   ];
   const PEER_KEYS = [
     ['←', 'ArrowLeft'], ['↑', 'ArrowUp'], ['↓', 'ArrowDown'], ['→', 'ArrowRight'],
     ['Copy', ['ControlLeft', 'KeyC']], ['Paste', ['ControlLeft', 'KeyV']], ['Cut', ['ControlLeft', 'KeyX']], ['All', ['ControlLeft', 'KeyA']],
     ['Esc', 'Escape'], ['Tab', 'Tab'], ['Del', 'Delete'], ['Home', 'Home'], ['End', 'End'],
-    ['⏯', 'MediaPlayPause'], ['Vol −', 'AudioVolumeDown'], ['Vol +', 'AudioVolumeUp'], ['🔒 Lock', 'nav:lock'],
+    ['Play', 'MediaPlayPause'], ['Vol −', 'AudioVolumeDown'], ['Vol +', 'AudioVolumeUp'], ['Lock', 'nav:lock'],
   ];
   const mods = new Map(); // code -> its button, while it's held for the next key
   function dropMods() {
@@ -369,10 +372,19 @@
     mods.clear();
   }
   function sendCombo(codes) {
-    for (let i = 0; i < codes.length - 1; i++) press(codes[i], true);
-    tapKey(codes[codes.length - 1]);
-    for (let i = codes.length - 2; i >= 0; i--) press(codes[i], false);
-    dropMods();
+    const modList = codes.slice(0, -1);
+    const mainKey = codes[codes.length - 1];
+    for (const m of modList) press(m, true);
+    setTimeout(() => {
+      press(mainKey, true);
+      setTimeout(() => {
+        press(mainKey, false);
+        setTimeout(() => {
+          for (let i = modList.length - 1; i >= 0; i--) press(modList[i], false);
+          dropMods();
+        }, 16);
+      }, 18);
+    }, 16);
   }
   function makeKeyBtn(def) {
     const [label, action, isMod, cls] = def;
@@ -421,6 +433,18 @@
       render();
     }
   }
+  const SVG_ICONS = {
+    lock: '<svg class="ic sm" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    sleep: '<svg class="ic sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    restart: '<svg class="ic sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+    power: '<svg class="ic sm" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>',
+    bell: '<svg class="ic sm" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    bellOff: '<svg class="ic sm" viewBox="0 0 24 24"><path d="M13.73 21a2 2 0 0 1-3.46 0M18.63 13A17.89 17.89 0 0 1 18 8M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14M18 8a6 6 0 0 0-9.33-5M1 1l22 22"/></svg>',
+    bt: '<svg class="ic sm" viewBox="0 0 24 24"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>',
+    torch: '<svg class="ic sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    rotate: '<svg class="ic sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  };
+
   function renderPower() {
     const isPeer = opts.target === 'peer';
     const st = devState || {};
@@ -436,18 +460,25 @@
     toggles.textContent = '';
     ringerBox.textContent = '';
 
-    const addBtn = (parent, label, cls, onClick) => {
+    const addBtn = (parent, iconKey, label, cls, onClick) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = label;
+      if (iconKey && SVG_ICONS[iconKey]) {
+        b.innerHTML = SVG_ICONS[iconKey];
+        const s = document.createElement('span');
+        s.textContent = label;
+        b.append(s);
+      } else {
+        b.textContent = label;
+      }
       if (cls) b.className = cls;
       b.onclick = () => { tick(); onClick(); };
       parent.append(b);
     };
     const ringing = st.ringing === true;
-    const addConfirmBtn = (act, label, confirmLabel) => {
+    const addConfirmBtn = (act, iconKey, label, confirmLabel) => {
       const isArmed = confirmAct === act;
-      addBtn(actions, isArmed ? confirmLabel : label, isArmed ? 'confirm' : 'danger', () => {
+      addBtn(actions, iconKey, isArmed ? confirmLabel : label, isArmed ? 'confirm' : 'danger', () => {
         if (confirmAct === act) {
           clearConfirm();
           sendDev(act);
@@ -463,13 +494,13 @@
 
     if (!isPeer) {
       pNote.hidden = true;
-      addBtn(actions, '🔒 ' + t('Lock'), '', () => { sendDev('lock'); $('power-sheet').hidden = true; });
-      if (can.sleep !== false) addBtn(actions, '🌙 ' + t('Sleep'), '', () => { sendDev('sleep'); $('power-sheet').hidden = true; });
-      addConfirmBtn('restart', '🔄 ' + t('Restart'), t('Tap again to restart'));
-      addConfirmBtn('shutdown', '⏻ ' + t('Shut down'), t('Tap again to shut down'));
-      addBtn(actions, ringing ? '🔕 ' + t('Stop ringing') : '🔔 ' + t('Ring'), ringing ? 'on' : '', () => sendDev(ringing ? 'ringStop' : 'ring'));
+      addBtn(actions, 'lock', t('Lock'), '', () => { sendDev('lock'); $('power-sheet').hidden = true; });
+      if (can.sleep !== false) addBtn(actions, 'sleep', t('Sleep'), '', () => { sendDev('sleep'); $('power-sheet').hidden = true; });
+      addConfirmBtn('restart', 'restart', t('Restart'), t('Tap again to restart'));
+      addConfirmBtn('shutdown', 'power', t('Shut down'), t('Tap again to shut down'));
+      addBtn(actions, ringing ? 'bellOff' : 'bell', ringing ? t('Stop ringing') : t('Ring'), ringing ? 'on' : '', () => sendDev(ringing ? 'ringStop' : 'ring'));
       if (can.dnd && typeof st.dnd === 'boolean') {
-        addBtn(toggles, '🔕 ' + t('Do not disturb'), st.dnd ? 'on' : '', () => {
+        addBtn(toggles, 'bellOff', t('Do not disturb'), st.dnd ? 'on' : '', () => {
           const next = !st.dnd;
           devState = { ...st, dnd: next };
           sendDev('dnd', { on: next });
@@ -477,7 +508,7 @@
         });
       }
       if (can.bluetooth && typeof st.bluetooth === 'boolean') {
-        addBtn(toggles, 'ᛒ ' + t('Bluetooth'), st.bluetooth ? 'on' : '', () => {
+        addBtn(toggles, 'bt', t('Bluetooth'), st.bluetooth ? 'on' : '', () => {
           const next = !st.bluetooth;
           devState = { ...st, bluetooth: next };
           sendDev('bluetooth', { on: next });
@@ -494,24 +525,24 @@
       const needAcc = allowed === false;
       pNote.hidden = !needAcc;
       if (needAcc) pNote.textContent = t('Turn on Seam in Accessibility settings on {name} for Lock and Touchpad.', { name: opts.name });
-      addBtn(actions, '🔒 ' + t('Lock'), '', () => { sendDev('lock'); $('power-sheet').hidden = true; });
-      addBtn(actions, ringing ? '🔕 ' + t('Stop ringing') : '🔔 ' + t('Ring'), ringing ? 'on' : '', () => sendDev(ringing ? 'ringStop' : 'ring'));
+      addBtn(actions, 'lock', t('Lock'), '', () => { sendDev('lock'); $('power-sheet').hidden = true; });
+      addBtn(actions, ringing ? 'bellOff' : 'bell', ringing ? t('Stop ringing') : t('Ring'), ringing ? 'on' : '', () => sendDev(ringing ? 'ringStop' : 'ring'));
       if (typeof qs.torch === 'boolean') {
-        addBtn(toggles, '🔦 ' + t('Torch'), qs.torch ? 'on' : '', () => {
+        addBtn(toggles, 'torch', t('Torch'), qs.torch ? 'on' : '', () => {
           qs.torch = !qs.torch;
           sendDev('qs', { id: 'torch', on: qs.torch });
           renderPower();
         });
       }
       if (typeof qs.dnd === 'boolean') {
-        addBtn(toggles, '🔕 ' + t('Do not disturb'), qs.dnd ? 'on' : '', () => {
+        addBtn(toggles, 'bellOff', t('Do not disturb'), qs.dnd ? 'on' : '', () => {
           qs.dnd = !qs.dnd;
           sendDev('qs', { id: 'dnd', on: qs.dnd });
           renderPower();
         });
       }
       if (typeof qs.rotate === 'boolean') {
-        addBtn(toggles, '↻ ' + t('Auto-rotate'), qs.rotate ? 'on' : '', () => {
+        addBtn(toggles, 'rotate', t('Auto-rotate'), qs.rotate ? 'on' : '', () => {
           qs.rotate = !qs.rotate;
           sendDev('qs', { id: 'rotate', on: qs.rotate });
           renderPower();
@@ -526,7 +557,7 @@
       ringerBox.hidden = !qs.ringer;
       if (!ringerBox.hidden) {
         for (const [m, lbl] of [['ring', t('Ring')], ['vibrate', t('Vibrate')], ['silent', t('Silent')]]) {
-          addBtn(ringerBox, lbl, qs.ringer === m ? 'on' : '', () => {
+          addBtn(ringerBox, '', lbl, qs.ringer === m ? 'on' : '', () => {
             qs.ringer = m;
             sendDev('ringer', { mode: m });
             renderPower();

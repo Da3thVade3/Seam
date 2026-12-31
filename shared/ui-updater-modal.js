@@ -294,7 +294,7 @@
 
     const spark = document.createElement('span');
     spark.className = 'updater-banner-spark';
-    spark.textContent = '✨';
+    spark.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
 
     const lead = document.createElement('span');
     lead.className = 'updater-banner-lead';
@@ -370,7 +370,7 @@
     // Asset
     if (u.download && u.download.name) {
       assetBar.hidden = false;
-      assetName.innerHTML = `📦 <span>${escapeHtml(u.download.name)}</span>`;
+      assetName.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg><span>${escapeHtml(u.download.name)}</span>`;
       assetSize.textContent = formatBytes(u.download.size);
       updateBtn.textContent = u.canInstall ? t('Install now') : t('Download & Install');
     } else {

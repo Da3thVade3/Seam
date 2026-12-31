@@ -497,7 +497,7 @@
         if (k !== dropKey) {
           dropKey = k;
           dropList.replaceChildren(...(chat.length ? chat.map((x) => {
-            const r = UI.row(x.file ? `📎 ${x.file.name}` : String(x.text || '').replace(/\s+/g, ' ').slice(0, 140), `${x.from === 'pc' ? tr('You') : d.name}, ${ago(x.at)}`, [], { literal: true });
+            const r = UI.row(x.file ? `${tr('File')}: ${x.file.name}` : String(x.text || '').replace(/\s+/g, ' ').slice(0, 140), `${x.from === 'pc' ? tr('You') : d.name}, ${ago(x.at)}`, [], { literal: true });
             r.classList.add('click');
             r.onclick = () => UI.go('wd-drop');
             return r;

@@ -347,8 +347,37 @@ namespace MacShare
             if (h != 0) Send(Mouse(0, 0, unchecked((uint)h), Native.MOUSEEVENTF_HWHEEL));
         }
 
+        // Multimedia, volume, and browser keys: Windows SendInput ignores KEYEVENTF_SCANCODE
+        // for extended HID consumer keys (0xE022, 0xE030, etc.), so they must be sent as
+        // Virtual Keys (VK_*) via SendVk().
+        static ushort MediaOrBrowserVk(string code)
+        {
+            switch (code)
+            {
+                case "BrowserBack": return 0xA6;        // VK_BROWSER_BACK
+                case "BrowserForward": return 0xA7;     // VK_BROWSER_FORWARD
+                case "BrowserRefresh": return 0xA8;     // VK_BROWSER_REFRESH
+                case "BrowserSearch": return 0xAA;      // VK_BROWSER_SEARCH
+                case "BrowserHome": return 0xAC;        // VK_BROWSER_HOME
+                case "AudioVolumeMute": return 0xAD;    // VK_VOLUME_MUTE
+                case "AudioVolumeDown": return 0xAE;    // VK_VOLUME_DOWN
+                case "AudioVolumeUp": return 0xAF;      // VK_VOLUME_UP
+                case "MediaTrackNext": return 0xB0;     // VK_MEDIA_NEXT_TRACK
+                case "MediaTrackPrevious": return 0xB1; // VK_MEDIA_PREV_TRACK
+                case "MediaStop": return 0xB2;          // VK_MEDIA_STOP
+                case "MediaPlayPause": return 0xB3;     // VK_MEDIA_PLAY_PAUSE
+                default: return 0;
+            }
+        }
+
         public void Key(string code, bool down)
         {
+            ushort mvk = MediaOrBrowserVk(code);
+            if (mvk != 0)
+            {
+                SendVk(mvk, down);
+                return;
+            }
             if (code == "Space")
             {
                 if (down && tapDown.Count > 0 && Kinds(tapDown).SetEquals(new[] { "Meta" }))

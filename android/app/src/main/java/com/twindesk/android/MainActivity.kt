@@ -2732,7 +2732,7 @@ private fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
         Modifier.padding(bottom = 18.dp).fillMaxWidth()
             .shadow(if (dark) 12.dp else 4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.30f), spotColor = Color.Black.copy(alpha = 0.30f))
             .clip(RoundedCornerShape(24.dp)).background(glow)
-            .border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)),
+            .border(1.dp, p.line, RoundedCornerShape(24.dp)),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides soft) { content() }
     }

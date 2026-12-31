@@ -2869,6 +2869,6 @@ private fun AboutPage(core: Core, v: Int) {
         MacRow(tr("Screen, input and sound over wireless debugging"), "scrcpy-server (Apache-2.0)")
         MacRow(tr("Network"), "OkHttp (Apache-2.0)")
     }
-    Text(tr("Original TwinDesk crafted with ☕ and ❤️ in Sri Lanka 🇱🇰"), color = pal.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    Text(tr("Seam — Personal enhanced fork by Manan (based on TwinDesk by inukaasith)"), color = pal.muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp))
 }

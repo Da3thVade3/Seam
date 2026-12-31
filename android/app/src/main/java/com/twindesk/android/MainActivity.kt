@@ -2726,9 +2726,14 @@ private fun GeneralPage(core: Core, v: Int) {
 private fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
     val p = pal
     val dark = p.text.luminance() > 0.5f
-    val bg = androidx.compose.ui.graphics.lerp(p.card, p.accent, if (dark) 0.07f else 0.05f)
-    val soft = p.copy(chip = if (dark) Color.White.copy(alpha = 0.08f) else Color.White)
-    Column(Modifier.padding(bottom = 18.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(bg)) {
+    val glow = Brush.verticalGradient(listOf(p.accent.copy(alpha = if (dark) 0.15f else 0.08f), p.card))
+    val soft = p.copy(chip = if (dark) Color(0xFF1B1E25) else Color(0xFFEDF1F7))
+    Column(
+        Modifier.padding(bottom = 18.dp).fillMaxWidth()
+            .shadow(if (dark) 12.dp else 4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.30f), spotColor = Color.Black.copy(alpha = 0.30f))
+            .clip(RoundedCornerShape(24.dp)).background(glow)
+            .border(BorderStroke(1.dp, p.line), RoundedCornerShape(24.dp)),
+    ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides soft) { content() }
     }
 }

@@ -9,8 +9,8 @@
 const THEMES = ['system', 'light', 'dark'];
 const STYLES = ['material3', 'simple'];
 // The swatches offered beside "System"; any #rrggbb is accepted.
-const ACCENTS = ['#0a84ff', '#5e5ce6', '#bf5af2', '#d6409f', '#ff375f', '#ff453a', '#ff7a59', '#ff9f0a', '#30d158', '#00c7be', '#32ade6', '#ac8e68', '#8e8e93'];
-const FALLBACK = '#0a84ff';
+const ACCENTS = ['#3b82f6', '#5e5ce6', '#bf5af2', '#d6409f', '#ff375f', '#ff453a', '#ff7a59', '#ff9f0a', '#30d158', '#00c7be', '#32ade6', '#ac8e68', '#8e8e93'];
+const FALLBACK = '#3b82f6';
 const HEX = /^#[0-9a-f]{6}$/;
 
 const style = (v) => (STYLES.includes(v) ? v : 'material3');

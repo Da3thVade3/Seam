@@ -5,17 +5,18 @@
    filled/tonal pill buttons, and M3 connected segmented controls in both Light and Dark themes. */
 
 :root.m3 {
-  --m3-surface: color-mix(in srgb, var(--accent) 2.5%, #fefbff);
-  --m3-surface-low: color-mix(in srgb, var(--accent) 5%, #f5f6fb);
-  --m3-surface-container: color-mix(in srgb, var(--accent) 7%, #eef1f8);
-  --m3-surface-high: color-mix(in srgb, var(--accent) 10.5%, #e6eaf4);
-  --m3-surface-highest: color-mix(in srgb, var(--accent) 14%, #dde2f0);
-  --m3-primary-container: color-mix(in srgb, var(--accent) 18%, #ffffff);
+  --m3-surface: #f6f8fb;
+  --m3-surface-low: #eef1f6;
+  --m3-surface-container: #ffffff;
+  --m3-surface-high: #edf1f7;
+  --m3-surface-highest: #e2e7f0;
+  --m3-primary-container: color-mix(in srgb, var(--accent) 14%, #ffffff);
   --m3-on-primary-container: color-mix(in srgb, var(--accent) 82%, #000000);
-  --m3-outline: rgba(24, 28, 38, 0.24);
-  --m3-outline-variant: color-mix(in srgb, var(--accent) 12%, rgba(24, 28, 38, 0.08));
+  --m3-outline: rgba(15, 23, 42, 0.22);
+  --m3-outline-variant: rgba(15, 23, 42, 0.08);
   --m3-state-hover: color-mix(in srgb, var(--accent) 8%, transparent);
   --m3-state-press: color-mix(in srgb, var(--accent) 14%, transparent);
+  --m3-card-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
 
   --content: var(--m3-surface);
   --sidebar: var(--m3-surface-low);
@@ -29,25 +30,26 @@
   --sel-shadow: none;
   --accent-soft: var(--m3-primary-container);
   --accent-text: var(--m3-on-primary-container);
-  --shadow: none;
-  --text: #1a1c22;
-  --muted: #565b68;
-  --faint: #848998;
+  --shadow: var(--m3-card-shadow);
+  --text: #111827;
+  --muted: #5a6375;
+  --faint: #8b93a3;
 }
 
 @media (prefers-color-scheme: dark) {
   :root.m3 {
-    --m3-surface: color-mix(in srgb, var(--accent) 4%, #111318);
-    --m3-surface-low: color-mix(in srgb, var(--accent) 6.5%, #171a22);
-    --m3-surface-container: color-mix(in srgb, var(--accent) 9%, #1e222c);
-    --m3-surface-high: color-mix(in srgb, var(--accent) 12%, #262b37);
-    --m3-surface-highest: color-mix(in srgb, var(--accent) 16%, #2f3544);
-    --m3-primary-container: color-mix(in srgb, var(--accent) 30%, #191d27);
-    --m3-on-primary-container: color-mix(in srgb, var(--accent) 48%, #ffffff);
-    --m3-outline: rgba(230, 234, 245, 0.28);
-    --m3-outline-variant: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.08));
+    --m3-surface: #0c0d10;
+    --m3-surface-low: #101217;
+    --m3-surface-container: #14161b;
+    --m3-surface-high: #1b1e25;
+    --m3-surface-highest: #252934;
+    --m3-primary-container: color-mix(in srgb, var(--accent) 18%, #14161b);
+    --m3-on-primary-container: color-mix(in srgb, var(--accent) 55%, #ffffff);
+    --m3-outline: rgba(255, 255, 255, 0.22);
+    --m3-outline-variant: rgba(255, 255, 255, 0.08);
     --m3-state-hover: color-mix(in srgb, var(--accent) 12%, transparent);
     --m3-state-press: color-mix(in srgb, var(--accent) 20%, transparent);
+    --m3-card-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
 
     --content: var(--m3-surface);
     --sidebar: var(--m3-surface-low);
@@ -61,10 +63,10 @@
     --sel-shadow: none;
     --accent-soft: var(--m3-primary-container);
     --accent-text: var(--m3-on-primary-container);
-    --shadow: none;
-    --text: #e6e8f0;
-    --muted: #a1a7b8;
-    --faint: #757b8d;
+    --shadow: var(--m3-card-shadow);
+    --text: #f3f4f6;
+    --muted: #8e94a0;
+    --faint: #646b78;
   }
 }
 
@@ -108,9 +110,11 @@
 }
 .m3 .phone-tile.active {
   background: var(--m3-primary-container);
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--m3-on-primary-container);
 }
+.m3 .phone-tile:active { transform: scale(0.98); }
+.m3 .phone-tile .phone-sub { font-variant-numeric: tabular-nums; }
 .m3 .phone-tile.active .phone-sub {
   color: var(--m3-on-primary-container);
   opacity: 0.78;
@@ -147,9 +151,10 @@
   padding: 0 14px;
   gap: 12px;
   border-radius: 999px;
+  border: 1px solid transparent;
   font-weight: 500;
   color: var(--muted);
-  transition: background 0.16s ease, color 0.16s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 .m3 .nav-item:hover {
   background: var(--m3-state-hover);
@@ -157,6 +162,7 @@
 }
 .m3 .nav-item.active {
   background: var(--m3-primary-container);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--m3-on-primary-container);
   font-weight: 650;
 }
@@ -236,13 +242,16 @@
   color: var(--muted);
 }
 
-/* ---------- Expressive M3 Surface Cards & Rows ---------- */
+/* ---------- Expressive Obsidian Surface Cards & Rows ---------- */
 .m3 .card, .m3 .dir-card {
   background: var(--m3-surface-container);
   border: 1px solid var(--m3-outline-variant);
   border-radius: 22px;
-  box-shadow: none;
+  box-shadow: var(--m3-card-shadow);
   margin-bottom: 18px;
+}
+.m3 .seam-home-card:first-of-type {
+  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--accent) 13%, transparent), var(--m3-surface-container) 68%);
 }
 .m3 .card-title {
   font-size: 12.5px;
@@ -326,12 +335,15 @@
 .m3 .btn {
   padding: 7px 18px;
   border-radius: 999px;
-  border: 1px solid transparent;
+  border: 1px solid var(--m3-outline-variant);
   background: var(--m3-surface-high);
   color: var(--text);
   font-weight: 600;
   box-shadow: none;
-  transition: background 0.15s ease, transform 0.1s ease, filter 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease, filter 0.15s ease;
+}
+.m3 .btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .m3 .btn:hover:not(:disabled) {
   background: var(--m3-surface-highest);
@@ -339,7 +351,8 @@
 .m3 .btn.primary {
   background: var(--accent);
   color: #ffffff;
-  border-color: transparent;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 32%, transparent);
 }
 .m3 .btn.primary:hover:not(:disabled) {
   filter: brightness(1.08);

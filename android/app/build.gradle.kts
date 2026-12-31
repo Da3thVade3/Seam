@@ -10,8 +10,8 @@ android {
         applicationId = "com.seam.app"
         minSdk = 29 // Android 10: wireless debugging needs 11, everything else works from 10
         targetSdk = 36
-        versionCode = 30504
-        versionName = "3.5.4"
+        versionCode = 30505
+        versionName = "3.5.5"
     }
     // Two builds of the same app (same id and signature, so one installs over the other):
     //   standard — what people download: no notification access, SMS or Accessibility service, which

@@ -78,14 +78,14 @@ data class Palette(
 )
 
 private val Light = Palette(
-    accent = Color(0xFF0A84FF), accentSoft = Color(0x1F0A84FF), content = Color(0xFFF2F2F5), sidebar = Color(0xFFE8E8ED), card = Color.White,
-    line = Color(0x14000000), text = Color(0xFF1D1D1F), muted = Color(0xFF6E6E73), faint = Color(0xFFA1A1A6),
-    good = Color(0xFF30B94D), warn = Color(0xFFE8A10C), bad = Color(0xFFE5373A), trackOff = Color(0x1F000000), hover = Color(0x0D000000),
+    accent = Color(0xFF3B82F6), accentSoft = Color(0x1F3B82F6), content = Color(0xFFEEF1F6), sidebar = Color(0xFFEEF1F6), card = Color.White,
+    line = Color(0x140F172A), text = Color(0xFF111827), muted = Color(0xFF5A6375), faint = Color(0xFF8B93A3),
+    good = Color(0xFF22C55E), warn = Color(0xFFF59E0B), bad = Color(0xFFEF4444), trackOff = Color(0x1F0F172A), hover = Color(0x0D0F172A),
 )
 private val Dark = Palette(
-    accent = Color(0xFF0A84FF), accentSoft = Color(0x380A84FF), content = Color(0xFF1E1E1F), sidebar = Color(0xFF2B2B2D), card = Color(0xFF2A2A2C),
-    line = Color(0x12FFFFFF), text = Color(0xFFF5F5F7), muted = Color(0xFF98989D), faint = Color(0xFF6C6C70),
-    good = Color(0xFF32D74B), warn = Color(0xFFFFB340), bad = Color(0xFFFF453A), trackOff = Color(0x29FFFFFF), hover = Color(0x0FFFFFFF),
+    accent = Color(0xFF3B82F6), accentSoft = Color(0x293B82F6), content = Color(0xFF0C0D10), sidebar = Color(0xFF101217), card = Color(0xFF14161B),
+    line = Color(0x14FFFFFF), text = Color(0xFFF3F4F6), muted = Color(0xFF8E94A0), faint = Color(0xFF646B78),
+    good = Color(0xFF30D158), warn = Color(0xFFFF9F0A), bad = Color(0xFFFF453A), trackOff = Color(0x24FFFFFF), hover = Color(0x0FFFFFFF),
 )
 
 val LocalPalette = staticCompositionLocalOf { Light }
@@ -100,8 +100,8 @@ object Modern { var on = true }
 
 object Look {
     val THEMES = listOf("system", "light", "dark")
-    val ACCENTS = listOf(0xFF0A84FF, 0xFF5E5CE6, 0xFFBF5AF2, 0xFFFF375F, 0xFFFF453A, 0xFFFF9F0A, 0xFF30D158, 0xFF00C7BE, 0xFF8E8E93)
-    private const val FALLBACK = 0xFF0A84FF
+    val ACCENTS = listOf(0xFF3B82F6, 0xFF5E5CE6, 0xFFBF5AF2, 0xFFFF375F, 0xFFFF453A, 0xFFFF9F0A, 0xFF30D158, 0xFF00C7BE, 0xFF8E8E93)
+    private const val FALLBACK = 0xFF3B82F6
     var theme by androidx.compose.runtime.mutableStateOf("system")
     var accent by androidx.compose.runtime.mutableStateOf(0L) // 0: the system's
     private var prefs: android.content.SharedPreferences? = null
@@ -130,21 +130,18 @@ fun Theme(content: @Composable () -> Unit) {
     val dark = when (Look.theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
     val a = if (Look.accent != 0L) Color(Look.accent) else Look.system(ctx, dark)
     val base = (if (dark) Dark else Light)
-    // The phone: neutral greys, no accent in the backgrounds. The branding on the grey, the page in a
-    // big rounded off-white sheet under it, white cards on that, light grey inner containers.
-    // The phone: the background behind the branding a touch of the accent; the sheet a lighter
-    // version of it, the cards lighter again (in dark mode too), the inner parts a step above those.
-    val outer = androidx.compose.ui.graphics.lerp(if (dark) Color(0xFF0B0B0E) else Color(0xFFEDEDF2), a, if (dark) 0.10f else 0.09f)
-    val up = { c: Color, f: Float -> androidx.compose.ui.graphics.lerp(c, Color.White, f) }
-    val sheet = if (dark) up(outer, 0.05f) else up(outer, 0.65f)
-    val card = if (dark) up(sheet, 0.06f) else Color.White
-    // The tablet has the same (its sidebar on the tinted background, the page in the sheet beside it:
-    // MainActivity).
+    // Seam Obsidian Hardware look (matching Remote UI across every screen):
+    // Deep obsidian canvas (#0C0D10), elevated surfaces (#14161B), interactive tiles (#1B1E25),
+    // crisp 1px hairlines (rgba(255,255,255,0.08)), and glowing accent pills.
+    val outer = if (dark) Color(0xFF0C0D10) else Color(0xFFEEF1F6)
+    val sheet = if (dark) Color(0xFF0F1116) else Color(0xFFF6F8FB)
+    val card = if (dark) Color(0xFF14161B) else Color.White
+    val chip = if (dark) Color(0xFF1B1E25) else Color(0xFFEDF1F7)
     val p = base.copy(
-        accent = a, accentSoft = a.copy(alpha = if (dark) 0.22f else 0.12f),
-        content = outer, sidebar = outer, sheet = sheet, card = card,
-        chip = if (dark) up(card, 0.07f) else androidx.compose.ui.graphics.lerp(sheet, Color.Black, 0.03f),
-        line = if (dark) Color(0x14FFFFFF) else Color(0x0F000000),
+        accent = a, accentSoft = a.copy(alpha = if (dark) 0.16f else 0.12f),
+        content = outer, sidebar = if (dark) Color(0xFF101217) else outer, sheet = sheet, card = card,
+        chip = chip,
+        line = if (dark) Color(0x14FFFFFF) else Color(0x140F172A),
     )
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.accent, onPrimary = Color.White, surface = p.content, background = p.content,
@@ -238,7 +235,9 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
     // soft tint; the icons stay the coloured tiles (as More's list has them).
     if (Modern.on) return Row(
         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).alpha(if (enabled) 1f else 0.4f)
-            .background(if (selected) pal.accentSoft else Color.Transparent).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
+            .background(if (selected) pal.accentSoft else Color.Transparent)
+            .then(if (selected) Modifier.border(BorderStroke(1.dp, pal.accent.copy(alpha = 0.45f)), RoundedCornerShape(50)) else Modifier)
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Tile(icon, colors, 28)
@@ -373,8 +372,9 @@ fun MacCard(title: String = "", modifier: Modifier = Modifier, action: (@Composa
         } else if (title.isNotEmpty()) Text(title, fontWeight = FontWeight.SemiBold, fontSize = if (Modern.on) 15.sp else 14.sp, color = pal.text, modifier = Modifier.padding(start = if (Modern.on) 6.dp else 2.dp, bottom = if (Modern.on) 8.dp else 6.dp))
         Column(
             if (Modern.on) Modifier.fillMaxWidth()
-                .shadow(6.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))
+                .shadow(if (pal.text.luminance() > 0.5f) 10.dp else 4.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black.copy(alpha = 0.28f), spotColor = Color.Black.copy(alpha = 0.28f))
                 .clip(RoundedCornerShape(22.dp)).background(pal.card)
+                .border(BorderStroke(1.dp, pal.line), RoundedCornerShape(22.dp))
             else Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.card).border(BorderStroke(1.dp, pal.line), RoundedCornerShape(12.dp)),
             content = content,
         )
@@ -444,14 +444,24 @@ fun MacDisplayPick(displays: List<MacDisplay>, selectedId: String, onDark: Boole
 @Composable
 fun Note(text: String, kind: String = "info") {
     if (text.isEmpty()) return
-    val bg = when (kind) { "bad" -> pal.bad.copy(alpha = 0.12f); "warn" -> pal.warn.copy(alpha = 0.14f); else -> pal.accentSoft }
-    Text(text, color = pal.text, fontSize = 13.5.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(10.dp)).background(bg).padding(12.dp))
+    val c = when (kind) { "bad" -> pal.bad; "warn" -> pal.warn; else -> pal.accent }
+    Text(
+        text, color = pal.text, fontSize = 13.5.sp,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
+            .clip(RoundedCornerShape(14.dp)).background(c.copy(alpha = 0.14f))
+            .border(BorderStroke(1.dp, c.copy(alpha = 0.35f)), RoundedCornerShape(14.dp)).padding(12.dp),
+    )
 }
 
 @Composable
 fun Pill(text: String, kind: String = "") {
     val c = when (kind) { "good" -> pal.good; "bad" -> pal.bad; "muted" -> pal.muted; else -> pal.accent }
-    Text(text, color = c, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(c.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 2.dp))
+    Text(
+        text, color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(c.copy(alpha = 0.16f))
+            .border(BorderStroke(1.dp, c.copy(alpha = 0.32f)), RoundedCornerShape(20.dp))
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+    )
 }
 
 // A direction card's head: device glyph + name, an arrow line, the other device (the Mac's `.dir-head`).

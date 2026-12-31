@@ -337,6 +337,7 @@ namespace MacShare
                         capture.DeadmanMs = (int)Json.Num(c, "deadmanMs", 1500);
                         capture.DoubleTapMs = (int)Json.Num(c, "doubleTapMs", 400);
                         capture.Gestures = Json.Bool(c, "gestures", true);
+                        Shake.Home.SetLevel(Json.Str(c, "shake", "normal")); // Mouse › Shake strength (Shake.cs)
                         capture.CrossingModifier = Json.Str(c, "crossingModifier", "");
                         capture.StayFullscreen = Json.Bool(c, "stayFullscreen", false); // #373 (FullscreenGuard.cs)
                         capture.Emergency = new EmergencyShortcut(Json.Str(c, "emergencyKeys", EmergencyShortcut.Fallback));
@@ -623,7 +624,10 @@ namespace MacShare
                         Injector.Type(Json.Str(c, "text", ""));
                         break;
                     case "soundCapture": Async(c, delegate (Dictionary<string, object> r) { SoundCapture.Dispatch(c, r); }); return; // this PC's sound without TwinDesk's own (SoundCapture.cs)
-                    case "caps": c["on"] = Native.Caps(Json.Has(c, "set") ? (bool?)Json.Bool(c, "set", false) : null); break; // Caps Lock, as the other computer's (#131)
+                    case "caps": // Caps Lock and Num Lock, as the other computer's (#131)
+                        c["on"] = Native.Caps(Json.Has(c, "set") ? (bool?)Json.Bool(c, "set", false) : null);
+                        c["num"] = Native.Num(Json.Has(c, "num") ? (bool?)Json.Bool(c, "num", false) : null);
+                        break;
                     case "info":
                         Native.POINT cur;
                         Native.GetCursorPos(out cur);
@@ -644,6 +648,7 @@ namespace MacShare
             if (cmd == "unswallow" && c.ContainsKey("held")) reply["held"] = c["held"];
             if (cmd == "displays") reply["displays"] = c["displays"];
             if (cmd == "caps" && c.ContainsKey("on")) reply["on"] = c["on"];
+            if (cmd == "caps" && c.ContainsKey("num")) reply["num"] = c["num"];
             if (cmd == "lane" && c.ContainsKey("port")) reply["port"] = c["port"];
             if (cmd == "lane" && c.ContainsKey("port") && c.ContainsKey("lane")) reply["lane"] = c["lane"]; // a device lane (#273): an older helper never says it
             if (cmd == "usbWatch" && c.ContainsKey("present")) reply["present"] = c["present"];

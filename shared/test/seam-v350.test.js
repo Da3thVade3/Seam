@@ -48,3 +48,11 @@ test('v3.5.0 Remote Mouse-style Media, Browser/TV & Numpad remotes wired in Andr
   assert.ok(remoteHtml.includes('id="mini-pad"'), 'Browser remote has mini touchpad');
   assert.ok(remoteJs.includes("TD.event(`mode:${m}`)"), 'Mode switcher notifies RemoteActivity');
 });
+
+test('v3.5.0 PhoneBridge backs off failed wireless ADB retries and rate-limits ADB_ENABLE', () => {
+  for (const rel of [['windows', 'mesh', 'phone-bridge.js'], ['windows', 'phone-bridge.js']]) {
+    const src = fs.readFileSync(path.join(ROOT, ...rel), 'utf8');
+    assert.match(src, /this\.nextStepAt\s*=\s*Date\.now\(\)\s*\+\s*waitMs/);
+    assert.match(src, /lastAdbEnableAt/);
+  }
+});

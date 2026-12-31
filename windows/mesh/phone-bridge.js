@@ -84,6 +84,8 @@ class PhoneBridge extends EventEmitter {
     this.tcpipDone = new Set(); // serials whose TCP mode was checked this run
     this.lastPort = new Map(); // phone address -> the wireless debugging port that last worked
     this.misses = 0; // tries in a row that found no way in
+    this.nextStepAt = 0; // exponential backoff timestamp so failed ADB connects don't spam Android's "Wireless debugging connected" banner every 5s
+    this.lastAdbEnableAt = 0; // rate-limit ADB_ENABLE to once per 60s
     // Phones (by id) adb has reached before. Android keeps the computer's key (Settings lists it),
     // so not finding one again (wireless debugging back on, at a new port, after a screen lock on
     // MIUI) is "not yet", never "pair again": only adb refusing the key asks for a code. Kept
@@ -231,7 +233,8 @@ class PhoneBridge extends EventEmitter {
 
   // ---- setup ----
 
-  _kick() {
+  _kick(force = false) {
+    if (force) this.nextStepAt = 0;
     clearTimeout(this.kickTimer);
     this.kickTimer = setTimeout(() => this._poll(), 50);
   }
@@ -285,6 +288,7 @@ class PhoneBridge extends EventEmitter {
         return;
       }
     }
+    if (Date.now() < this.nextStepAt) return;
     this.polling = true;
     try {
       await this._step();
@@ -357,7 +361,11 @@ class PhoneBridge extends EventEmitter {
     // its own Wi-Fi as well it can, reached at the session's address; older apps don't say: the address.)
     const direct = a.net === false || a.hotspot || (!a.wifi && /^192\.168\.(43|49|137)\./.test(address));
     if (!a.wifi || direct) {
-      if (a.canEnable) this.server.sendToClient({ t: T.ADB_ENABLE, on: true }); // also refreshes adb.state
+      if (a.canEnable && Date.now() - this.lastAdbEnableAt > 60000) {
+        this.lastAdbEnableAt = Date.now();
+        this.server.sendToClient({ t: T.ADB_ENABLE, on: true }); // also refreshes adb.state
+      }
+      this.nextStepAt = Date.now() + 15000;
       if (a.canEnable && !direct) return this._set('connecting', 'Turning on wireless debugging…');
       // Android keeps wireless debugging off without a Wi-Fi network: a Wi-Fi Direct group or hotspot isn't one.
       if (direct) return this._set('waitingWifi', 'On a direct Wi-Fi link or hotspot the phone can’t turn wireless debugging on (it needs a Wi-Fi network). Connect it once by USB cable or on the same Wi-Fi, and it works here too until the phone restarts. Meanwhile the mouse and keyboard work through Accessibility.');
@@ -386,6 +394,10 @@ class PhoneBridge extends EventEmitter {
     const justPaired = Date.now() - (this.pairedAt || 0) < 60000;
     this.pairing = justPaired ? null : services.find((s) => s.type === 'pairing' && s.address === address) || null;
     this.misses++;
+    // Back off failed wireless ADB retries (5s -> 15s -> 30s -> 60s) so we never spam Android's
+    // "Wireless debugging connected" notification every 5 seconds.
+    const waitMs = this.misses <= 1 ? 5000 : this.misses === 2 ? 15000 : this.misses === 3 ? 30000 : 60000;
+    this.nextStepAt = Date.now() + waitMs;
     // Paired before (this phone reached us since TwinDesk started): keep looking, with the code
     // field there in case its pairing really was removed.
     if (unpaired) this._known(false);
@@ -537,9 +549,10 @@ class PhoneBridge extends EventEmitter {
     this.setup = true;
     this.pairedAt = Date.now();
     this.misses = 0;
+    this.nextStepAt = 0;
     this._known(true);
     this._set('connecting', 'Paired. Connecting…');
-    setTimeout(() => this._kick(), 1000);
+    setTimeout(() => this._kick(true), 1000);
   }
 
   // The code from "Pair device with pairing code" (and its address:port when mDNS can't see it).
@@ -562,9 +575,10 @@ class PhoneBridge extends EventEmitter {
     if (!r.ok) return this._set('needsPair', `Pairing didn’t work (${r.text.split('\n').pop() || 'no answer'}). Try a new code.`);
     this.pairedAt = Date.now();
     this.misses = 0;
+    this.nextStepAt = 0;
     this._known(true);
     this._set('connecting', 'Paired. Connecting…');
-    setTimeout(() => this._kick(), 1000);
+    setTimeout(() => this._kick(true), 1000);
   }
 
   async _setup(serial) {

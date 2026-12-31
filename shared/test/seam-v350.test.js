@@ -75,3 +75,37 @@ test('v3.5.0 samsung-dex supports One UI 9 DesktopModeTile as well as One UI 6/7
   assert.equal(r.active, true);
   assert.ok(calls.some((c) => c === `cmd statusbar click-tile ${DEX_TILE}`));
 });
+
+test('v3.5.1 PhoneDriveMesh mounts multiple Android devices simultaneously with independent drives', async () => {
+  const { EventEmitter } = require('events');
+  const { PhoneDriveMesh } = require('../phonedrive-mesh.js');
+  let nextLetter = 0;
+  const letters = ['Z:', 'Y:'];
+  class FakeDrive extends EventEmitter {
+    constructor({ phone }) {
+      super();
+      this.phone = phone;
+      this.mountPath = '';
+      this.volume = phone.name;
+    }
+    async mount() { this.mountPath = letters[nextLetter++]; this.emit('change'); }
+    async unmount() { this.mountPath = ''; this.emit('change'); }
+    async stop() { this.mountPath = ''; }
+    shutdown() { this.mountPath = ''; }
+    get view() { return { mounted: this.mountPath, busy: '', message: '', via: 'wifi' }; }
+  }
+  const u1 = { id: 's24', link: { current: { deviceId: 's24', name: "Manan's S24", os: 'android' } }, bridge: {}, phone: { name: "Manan's S24" } };
+  const u2 = { id: 'tab', link: { current: { deviceId: 'tab', name: "Manan's Tab S6 Lite", os: 'android' } }, bridge: {}, phone: { name: "Manan's Tab S6 Lite" } };
+  const phones = { byId: new Map([['s24', u1], ['tab', u2]]), active: u1, unit: (id) => (id === 's24' ? u1 : id === 'tab' ? u2 : u1) };
+  const mesh = new PhoneDriveMesh({ PhoneDrive: FakeDrive, adb: {}, phones });
+  await mesh.mount('s24');
+  await mesh.mount('tab');
+  const v = mesh.view;
+  assert.equal(v.anyMounted, true);
+  assert.equal(v.drives.length, 2);
+  assert.equal(v.drives.find((d) => d.id === 's24').mounted, 'Z:');
+  assert.equal(v.drives.find((d) => d.id === 'tab').mounted, 'Y:');
+  await mesh.unmount('s24');
+  assert.equal(mesh.view.drives.find((d) => d.id === 's24').mounted, '');
+  assert.equal(mesh.view.drives.find((d) => d.id === 'tab').mounted, 'Y:');
+});

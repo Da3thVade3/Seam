@@ -362,8 +362,8 @@ function setupIpc(ctx) {
   }));
   // The phone as a drive (phonedrive.js). The Mount page's switch: off unmounts and stops
   // everything (nothing runs until Mount anyway).
-  phone('phoneMount', () => settings.mount.on && ctx.phoneDrive.mount());
-  phone('phoneUnmount', () => ctx.phoneDrive.unmount());
+  phone('phoneMount', (id) => settings.mount.on && ctx.phoneDrive.mount(typeof id === 'string' && id ? id.slice(0, 64) : undefined));
+  phone('phoneUnmount', (id) => ctx.phoneDrive.unmount(typeof id === 'string' && id ? id.slice(0, 64) : undefined));
   handle('setMount', (partial) => change('mount', partial, () => !settings.mount.on && ctx.phoneDrive && ctx.phoneDrive.stop()));
   phone('phonePair', (arg) => arg && typeof arg === 'object' && ctx.phone.bridge.pair(arg.code, arg.where));
   phone('phoneScreen', (open) => {
